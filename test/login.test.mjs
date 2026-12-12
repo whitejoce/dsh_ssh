@@ -6,7 +6,7 @@ import fs from 'node:fs/promises'
 import {once} from 'node:events'
 import {randomUUID} from 'node:crypto'
 import ssh2 from 'ssh2'
-import {installDesk} from './desk.mjs'
+import {installDesk} from '../src/desk.mjs'
 
 test('owner UI flow on loopback SSH: trust, wrong password, retry, authorize tools, reconnect, forget, cancel', {timeout:20000},async t=>{
   const home=await fs.mkdtemp(path.join(os.tmpdir(),'ssh-login-'))

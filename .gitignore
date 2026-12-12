@@ -25,6 +25,7 @@ known_hosts*
 *.bak
 
 # 永不同步：本地私有文档 / 调试脚本 / 临时文件
+docs/pubilsh.md
 docs/local/
 docs/*-local.md
 docs/release-sync.md

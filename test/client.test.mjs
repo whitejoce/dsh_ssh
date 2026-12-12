@@ -11,7 +11,7 @@ test('SSH sidebar selects the registered panel, composer switcher, and native to
   const entries = new Map()
   const toolViews = new Set()
   const required = new Set()
-  const source=readFileSync(new URL('./client.js',import.meta.url),'utf8')
+  const source=readFileSync(new URL('../src/client.js',import.meta.url),'utf8')
   vm.runInNewContext(source,{window:{__ModuleLoader__:{load:m=>{mod=m}}},crypto:webcrypto,AbortController})
   const stub = () => null
   const primitives = new Proxy({}, { get: (_, prop) => (typeof prop === 'string' ? stub : undefined) })
@@ -71,7 +71,7 @@ test('every ui-primitives import exists in the installed DSH frontend bundle', t
   if (!match) { t.skip('DSH ui-primitives export table not found in bundle'); return }
   const exported = new Set([...match[1].matchAll(/([A-Za-z0-9_$]+):/g)].map(m => m[1]))
 
-  const source = readFileSync(new URL('./client.js', import.meta.url), 'utf8')
+  const source = readFileSync(new URL('../src/client.js', import.meta.url), 'utf8')
   const destruct = source.match(/const\s*\{([^{}]*)\}\s*=\s*ui;/)
   assert.ok(destruct, 'Expected destructuring from ui = require("@deepseek-ai/dsh-client-ui-primitives")')
   const symbols = destruct[1].split(',').map(s => s.trim().split(/\s*:\s*/)[0]).filter(Boolean)

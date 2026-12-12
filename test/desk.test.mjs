@@ -6,7 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
-import { installDesk } from './desk.mjs'
+import { installDesk } from '../src/desk.mjs'
 
 function fixture(){
   const tools={},events={}
@@ -85,7 +85,7 @@ test('installed DSH Cordis and Typert Gateway resolve the UI wire call',{skip:!p
   const req=createRequire(join(process.env.DSH_INSTALL_DIR,'package.json'))
   const {Context}=req('@deepseek-ai/cordis')
   const {TypertGatewayService}=req('@deepseek-ai/dsh-api-gateway')
-  const {default:Desk}=await import('./index.js')
+  const {default:Desk}=await import('../index.js')
   const root=new Context()
   t.after(()=>root.fiber.dispose())
   const {ctx,tools}=fixture()

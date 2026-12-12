@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID, randomBytes } from 'node:crypto'
-import { vault } from './vault.mjs'
+import { vault } from '../src/vault.mjs'
 
 test('SSH vault round trip, replacement and deletion of a unique disposable credential', {skip: !vault.available}, async () => {
   const key = `dsh-ssh-test/${randomUUID()}/临时`

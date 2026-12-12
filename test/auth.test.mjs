@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { login, vaultKey } from './auth.mjs'
+import { login, vaultKey } from '../src/auth.mjs'
 import { setTimeout as delay } from 'node:timers/promises'
 
 const host={alias:'example',hostname:'host.test',username:'tester',port:22,fingerprint:'SHA256:test-only',attempt:1}

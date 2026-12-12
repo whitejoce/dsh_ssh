@@ -27,46 +27,64 @@ DeepSeek Harness (DSH) 的 SSH 主机管理、连接池复用与会话级 SSH/SF
 
 ## 目录结构
 
-- `client.js`：DSH 前端 UI（管理台全视图、对话主机切换器、常驻 HUD、右侧栏面板、工具渲染卡片）
-- `index.js`：DSH Host 服务入口（暴露 `sshDesk/call` 与 `sshDesk/manage`）
-- `desk.mjs`：共享连接池、会话绑定、Agent 工具注册（`ssh_exec` / `ssh_upload` / `ssh_download` / `ssh_status` / `ssh_output` / `ssh_connect`）、SFTP 管理接口与 DSH `sandboxPolicy` / `approval` / `sessionTitle` / `directoryPicker` 集成
-- `engine.mjs` / `auth.mjs` / `vault.mjs`：SSH 引擎、交互式认证事务、凭据保管库
-- `config.mjs` / `policy.mjs`：OpenSSH 配置安全读写（带备份）与 `~/.ssh/dsh-ssh.json` 策略、自定义路径及自定义指标配置
-- `core/`：独立运行的 SSH/SFTP 核心运行时（可通过 `npm run build:core` 从上游 `pi_ssh` 重新同步转译）
-- `locale/`：中英文国际化文案
-- `release.mjs`：生成隔离发布目录 `dist/<version>/`（包名重写为 `@local/dsh-ssh-hosts`，仅打包 `package.json` `files` 白名单内容，不含演示图片与测试文件）
-- `imgs/`：README 演示截图（仅用于仓库文档展示，不随插件发布包分发）
+```text
+dsh_ssh/
+├── package.json            # DSH Bundle 清单（dsh.bundle / dsh.client / engines.dsh）
+├── cordis.patch.yml        # DSH Bundle 配置层补丁
+├── index.js                # Bundle Host 入口（暴露 sshDesk/call 与 sshDesk/manage）
+├── icon.svg                # 插件图标
+├── src/
+│   ├── client.js           # DSH 前端 UI（管理台、切换器、常驻 HUD、右侧栏、工具卡片）
+│   ├── desk.mjs            # 连接池、会话绑定、Agent 工具与管理 RPC、SFTP 与原生服务集成
+│   ├── engine.mjs          # SSH 引擎封装与会话级输出隔离
+│   ├── auth.mjs            # 交互式认证事务
+│   ├── vault.mjs           # 凭据保管库
+│   ├── config.mjs          # OpenSSH 配置安全读写（带备份）
+│   ├── policy.mjs          # ~/.ssh/dsh-ssh.json 策略、自定义路径与自定义指标
+│   └── core/               # 独立运行的 SSH/SFTP 核心运行时
+├── locale/                 # 中英文国际化文案（en.json / zh.json）
+├── test/                   # 单元测试与集成测试（*.test.mjs）
+├── scripts/
+│   ├── release.mjs         # 生成本地隔离发布目录 dist/<version>/
+│   └── build-core.mjs      # （可选）从上游 pi_ssh 重新转译 src/core/
+└── imgs/                   # README 演示截图（不随插件打包）
+```
 
 ## 安装与使用
+
+### 方式一：直接从 GitHub 安装（推荐）
+
+本插件为纯 ESM JS 实现，无需安装期构建脚本与 `allowBuilds` 授权，可直接通过 `dsh plugin` 安装到指定 Profile：
+
+```sh
+# 安装到 web profile（可追加 #<commit-sha> 锁定版本）
+dsh plugin --profile web add github:whitejoce/dsh_ssh
+
+# 验证配置层是否生效
+dsh --profile web --dump-config
+
+# 启动 DSH
+dsh --profile web
+```
+
+卸载插件：
+
+```sh
+dsh plugin --profile web remove @local/dsh-ssh
+```
+
+### 方式二：本地源码开发与链接
 
 ```powershell
 # 1. 安装依赖（ssh2）
 npm ci
 
-# 2. 生成发布产物 dist/0.3.0/
+# 2. 直接链接源码目录，或生成隔离发布目录 dist/0.3.0/
 npm run release
+dsh plugin --profile web add ./dist/0.3.0
 ```
 
-在 DSH Web Profile（`~/.dsh/profiles/web/package.json`）中链接本地发布目录：
-
-```json
-{
-  "dsh": {
-    "profile": {
-      "bundles": [
-        "@deepseek-ai/dsh-base",
-        "@deepseek-ai/dsh-web-app",
-        "@local/dsh-ssh-hosts"
-      ]
-    }
-  },
-  "dependencies": {
-    "@local/dsh-ssh-hosts": "link:<path-to-dsh_ssh>/dist/0.3.0"
-  }
-}
-```
-
-> 仅修改 `client.js` 后运行 `npm run release` 并强制刷新浏览器（`Ctrl+Shift+R`）即可生效；修改 Host 侧 `.mjs` 后需重启 DSH 或在插件页开关重载。
+> 仅修改 `src/client.js` 后运行 `npm run release` 并强制刷新浏览器（`Ctrl+Shift+R`）即可生效；修改 Host 侧 `.mjs` 后需重启 DSH 或在插件页开关重载。
 
 ## 开发与测试
 
@@ -74,14 +92,6 @@ npm run release
 # 运行全量单元测试（41 项）
 npm test
 
-# （可选）从上游 ../pi_ssh 重新同步转译 core/
+# （可选）从上游 ../pi_ssh 重新同步转译 src/core/
 npm run build:core
 ```
-
-## 分发控制与隐私边界
-
-本仓库通过 `.gitignore` 与 `package.json` `files` 白名单实行严格分发控制，以下内容**永不同步**至 GitHub 或插件发布包：
-
-- **本地私有与敏感信息**：个人 `~/.ssh/config`、策略文件 `dsh-ssh.json` / `ssh.json`、私钥与凭据（`*.pem`、`*.key`、`*.ppk`、`id_rsa*`、`id_ed25519*`、`known_hosts*`、`.env*`、`*credentials*`、`*token*`）。
-- **未分发与本地临时内容**：`dist/` 构建产物、`node_modules/`、本地调试笔记与草稿（`docs/local/`、`*.local.md`、`scratch/`、`tmp/`）。
-- **发布包白名单隔离**：`release.mjs` 仅打包 `package.json` `files` 声明的运行时文件，演示图片 `imgs/` 与单元测试 `*.test.mjs` 不会进入 `dist/<version>/`。

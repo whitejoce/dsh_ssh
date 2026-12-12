@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { once } from 'node:events';
-import { createEngine } from './engine.mjs';
-import { Ssh2Transport, MemoryCredentialCache, formatHostKeyFingerprint } from './core/transport.mjs';
+import { createEngine } from '../src/engine.mjs';
+import { Ssh2Transport, MemoryCredentialCache, formatHostKeyFingerprint } from '../src/core/transport.mjs';
 import { setTimeout as wait } from 'node:timers/promises';
 import { connect as tcpConnect } from 'node:net';
 

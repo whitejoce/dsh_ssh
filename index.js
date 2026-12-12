@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module'
 import { dirname } from 'node:path'
-import { installDesk } from './desk.mjs'
+import { installDesk } from './src/desk.mjs'
 
 // Use the running DSH installation's protocol and Cordis instance, including for linked bundles.
 const load = createRequire(import.meta.url)

@@ -1,13 +1,13 @@
-// node build-core.mjs [path to pi_ssh checkout with its dev dependencies installed]
+// node scripts/build-core.mjs [path to pi_ssh checkout with its dev dependencies installed]
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const root = resolve(process.argv[2] || resolve(here, '../pi_ssh'));
+const root = resolve(process.argv[2] || resolve(here, '../../pi_ssh'));
 const ts = createRequire(resolve(root, 'package.json'))('typescript');
-const dest = new URL('./core/', import.meta.url);
+const dest = new URL('../src/core/', import.meta.url);
 const modules = ['output', 'config', 'sftp', 'transport', 'runtime'];
 
 const compiled = await Promise.all(modules.map(async name => {

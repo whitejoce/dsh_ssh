@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { readConfig, previewConfig, saveConfig } from './config.mjs'
+import { readConfig, previewConfig, saveConfig } from '../src/config.mjs'
 
 function fixture(t, initial) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-ssh-config-'))

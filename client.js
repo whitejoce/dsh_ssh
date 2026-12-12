@@ -190,7 +190,45 @@ window.__ModuleLoader__.load({
       openDesk: ['打开 SSH 主机管理', 'Open SSH hosts'],
       openRightPane: ['查看主机速览', 'Quick host overview'],
       openSideFiles: ['右侧文件栏', 'Remote files pane'],
+      configPathLabel: ['配置位置', 'Config location'],
+      pickFolder: ['选择目录', 'Choose folder'],
+      applyPath: ['应用路径', 'Apply'],
+      resetDefaultPath: ['恢复默认', 'Reset default'],
+      openFolder: ['打开文件夹', 'Open folder'],
+      openInEditor: ['在编辑器中打开', 'Open in editor'],
+      openSystemDefault: ['系统默认程序打开文件', 'Open file in default app'],
+      editThisHost: ['去编辑', 'Edit'],
+      configPathSaved: ['SSH 配置文件路径已切换', 'SSH config path updated'],
+      openFailed: ['无法在本地打开该路径', 'Could not open path locally'],
+      configPathHint: ['可输入 config 文件路径或所在目录（自动读取其下 config），切换后立即生效。', 'Enter a config file path or folder (loads config inside it). Takes effect immediately.'],
+      customTag: ['自定义路径', 'Custom'],
     };
+
+    const SSH_DIRECTIVE_HINTS = {
+      hostname: ['主机地址', 'Host address'],
+      user: ['用户名', 'Username'],
+      port: ['端口', 'Port'],
+      identityfile: ['私钥路径', 'Private key'],
+      proxyjump: ['跳板机', 'Jump host'],
+      pubkeyauthentication: ['公钥认证', 'Pubkey auth'],
+      passwordauthentication: ['密码认证', 'Password auth'],
+      identitiesonly: ['仅用指定密钥', 'Identities only'],
+      forwardagent: ['转发 SSH Agent', 'Forward agent'],
+      serveraliveinterval: ['心跳间隔 (秒)', 'Keepalive (s)'],
+      stricthostkeychecking: ['指纹校验策略', 'Host key check'],
+      include: ['引入外部配置', 'Include file'],
+      match: ['条件块 (只读)', 'Match block'],
+    };
+    const APP_FALLBACK_NAMES = {
+      explorer: '文件资源管理器', finder: 'Finder', filemanager: '文件管理器',
+      vscode: 'VS Code', vscodeinsiders: 'VS Code Insiders', cursor: 'Cursor',
+      windsurf: 'Windsurf', zed: 'Zed', sublimetext: 'Sublime Text',
+      windowsterminal: 'Windows Terminal', terminal: 'Terminal', iterm: 'iTerm',
+      intellij: 'IntelliJ IDEA', pycharm: 'PyCharm', webstorm: 'WebStorm',
+      goland: 'GoLand', rider: 'Rider', rustrover: 'RustRover',
+    };
+    const FILE_MANAGER_APPS = new Set(['explorer', 'finder', 'filemanager']);
+    const TERMINAL_APPS = new Set(['windowsterminal', 'terminal', 'iterm', 'ghostty', 'warp', 'kitty', 'gitbash', 'gnometerminal', 'konsole']);
 
     const css = `
 .sshDesk{--edge:var(--dsw-alias-border-l2,rgba(0,0,0,.1));--sub:var(--dsw-alias-label-secondary);--accent:var(--dsw-alias-link);--hover:var(--dsw-alias-interactive-bg-hover);--ok:var(--dsw-alias-state-success-primary);--ok-text:#15803d;--warn:var(--dsw-alias-state-warn-primary,#d97706);--warn-text:var(--dsw-alias-state-warn-label,#b45309);--bad:var(--dsw-alias-state-error-primary);--surface-sub:var(--dsw-alias-card-fill,#f7f8fa);--sidebar-bg:var(--dsw-specific-sidebar-fill,#f9fafb);--track:rgba(15,23,42,.09);--card-shadow:0 1px 2px rgba(15,23,42,.04);--mono:var(--ds-font-family-code,"Cascadia Mono","JetBrains Mono","SF Mono",Consolas,Menlo,monospace);font:inherit;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-primary)}
@@ -287,11 +325,23 @@ body[data-ds-dark-theme] .sshDesk .auth-seg-btn[aria-pressed=true]{background:co
 .sshDesk .danger-btn:disabled{opacity:.45;cursor:default}
 .sshDesk .source-link{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border:0;border-radius:6px;background:transparent;color:var(--sub);font:12px/1.4 var(--mono);cursor:pointer;transition:background 80ms ease,color 80ms ease}
 .sshDesk .source-link:hover{background:var(--hover);color:var(--accent)}
-.sshDesk .code-view{max-height:calc(100dvh - 190px);overflow:auto;padding:8px 0;font:12px/1.65 var(--mono);tab-size:4}
-.sshDesk .code-line{display:grid;grid-template-columns:46px minmax(0,1fr);padding:0 16px 0 0;border-left:2px solid transparent}
+.sshDesk .code-view{max-height:calc(100dvh - 280px);overflow:auto;padding:8px 0;font:12px/1.75 var(--mono);tab-size:4}
+.sshDesk .code-line{display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:baseline;gap:8px;padding:1px 14px 1px 0;border-left:2px solid transparent}
+.sshDesk .code-line.is-host{margin-top:6px;padding-top:6px;border-top:0.5px solid var(--edge)}
+.sshDesk .code-line.is-host:first-child{margin-top:0;padding-top:2px;border-top:0}
 .sshDesk .code-line.hl{background:color-mix(in srgb,var(--accent) 11%,transparent);border-left-color:var(--accent)}
 .sshDesk .code-ln{padding:0 12px 0 10px;text-align:right;color:var(--sub);opacity:.55;user-select:none;font-variant-numeric:tabular-nums}
 .sshDesk .code-txt{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--dsw-alias-label-primary)}
+.sshDesk .code-comment{color:var(--sub);opacity:.78;font-style:italic}
+.sshDesk .code-kw{color:var(--accent);font-weight:600}
+.sshDesk .code-host-alias{color:var(--dsw-alias-label-primary);font-weight:600}
+.sshDesk .code-hint{font-family:inherit;font-size:11px;color:var(--sub);opacity:.82;white-space:nowrap;padding:0 6px;border-radius:4px;background:var(--surface-sub);border:0.5px solid var(--edge)}
+.sshDesk .code-jump{display:inline-flex;align-items:center;gap:3px;padding:1px 7px;border:0.5px solid var(--edge);border-radius:5px;background:var(--surface-sub);color:var(--sub);font-family:inherit;font-size:11px;cursor:pointer;white-space:nowrap;transition:color 100ms ease,border-color 100ms ease,background 100ms ease}
+.sshDesk .code-jump:hover{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--edge));background:var(--hover)}
+.sshDesk .cfg-loc{padding:11px 16px;border-bottom:0.5px solid var(--edge);background:var(--surface-sub);display:flex;flex-direction:column;gap:7px}
+.sshDesk .cfg-loc-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sshDesk .cfg-loc-input{flex:1 1 280px}
+.sshDesk .app-icon-img{width:14px;height:14px;object-fit:contain;border-radius:3px;flex:none}
 .sshDesk .banner{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:var(--dsw-radius-md,8px);font-size:12px;border:0.5px solid var(--edge);background:var(--dsw-alias-bg-layer-1)}
 .sshDesk .banner.is-err{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 35%,transparent);background:color-mix(in srgb,var(--bad) 8%,transparent)}
 .sshDesk .banner.is-ok{color:var(--ok-text);border-color:color-mix(in srgb,var(--ok) 35%,transparent);background:color-mix(in srgb,var(--ok) 8%,transparent)}
@@ -1473,6 +1523,9 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
           const manage = useCallback((action, payload) => rpc(null, action, payload, scope), [scope]);
           const [view, setView] = useState(() => route?.page === 'source' ? 'source' : route?.alias !== undefined ? 'list' : 'overview');
           const [sourceTarget, setSourceTarget] = useState(null), [copiedSource, setCopiedSource] = useState(false);
+          const [configPathDraft, setConfigPathDraft] = useState('');
+          const [openApps, setOpenApps] = useState([]);
+          const [editorMenuOpen, setEditorMenuOpen] = useState(false);
           const sourceLineRef = useRef(null);
           const [overview, setOverview] = useState(null), [changed, setChanged] = useState(0);
           const pending = useRef(0), credCardRef = useRef(null), autoSampleKey = useRef(''), railSampleKey = useRef(''), aliasRef = useRef('');
@@ -1927,6 +1980,107 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             if (view !== 'source' || !sourceTarget?.line) return;
             sourceLineRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
           }, [view, sourceTarget]);
+
+          useEffect(() => {
+            if (overview?.configPath) setConfigPathDraft(overview.configPath);
+          }, [overview?.configPath]);
+
+          useEffect(() => {
+            let live = true;
+            fetch('open-in-app/apps', { credentials: 'same-origin' })
+              .then(r => (r.ok ? r.json() : null))
+              .then(d => { if (live && Array.isArray(d?.apps)) setOpenApps(d.apps); })
+              .catch(() => {});
+            return () => { live = false; };
+          }, []);
+
+          function openAppLabel(appId) {
+            try {
+              const bound = ctx.locale?.bind?.('open-in-app');
+              const label = bound?.(`app.${appId}`);
+              if (label && label !== `app.${appId}`) return label;
+            } catch {}
+            return APP_FALLBACK_NAMES[appId] || appId;
+          }
+
+          async function launchOpenInApp(appId, dirPath) {
+            const res = await fetch('open-in-app/open', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ app: appId, path: dirPath }),
+            });
+            if (!res.ok) throw new Error(t('openFailed'));
+          }
+
+          async function openConfigFolder() {
+            const cfgFile = overview?.configPath || config?.configPath;
+            const cfgDir = overview?.configDir || config?.configDir;
+            if (!cfgFile && !cfgDir) return;
+            setFailure('');
+            try {
+              if (cfgFile && typeof ctx.remote?.session?.openWorkspacePath === 'function') {
+                const res = await ctx.remote.session.openWorkspacePath({ path: cfgFile, action: 'reveal' });
+                if (res?.ok) return;
+              }
+              const fm = openApps.find(a => FILE_MANAGER_APPS.has(a));
+              if (fm && cfgDir) {
+                await launchOpenInApp(fm, cfgDir);
+                return;
+              }
+              setFailure(t('openFailed'));
+            } catch (err) {
+              setFailure(err?.message || t('openFailed'));
+            }
+          }
+
+          async function openConfigInEditor(appId) {
+            const cfgFile = overview?.configPath || config?.configPath;
+            const cfgDir = overview?.configDir || config?.configDir;
+            setEditorMenuOpen(false);
+            setFailure('');
+            try {
+              if (appId === '__default__') {
+                if (cfgFile && typeof ctx.remote?.session?.openWorkspacePath === 'function') {
+                  const res = await ctx.remote.session.openWorkspacePath({ path: cfgFile, action: 'open' });
+                  if (res?.ok) return;
+                }
+                setFailure(t('openFailed'));
+                return;
+              }
+              if (cfgDir) {
+                await launchOpenInApp(appId, cfgDir);
+                return;
+              }
+              setFailure(t('openFailed'));
+            } catch (err) {
+              setFailure(err?.message || t('openFailed'));
+            }
+          }
+
+          function applyConfigPath(nextPath) {
+            run('configPath', async () => {
+              const res = await manage('setConfigPath', { path: nextPath });
+              return () => {
+                if (res.overview) setOverview(res.overview);
+                if (res.config) setConfig(res.config);
+                else setConfig({ unavailable: true, hosts: [], text: '' });
+                setConfigPathDraft(res.overview?.configPath || '');
+                setNotice(t('configPathSaved'));
+              };
+            });
+          }
+
+          async function pickConfigFolder() {
+            if (busy) return;
+            setFailure('');
+            try {
+              const res = await manage('pickConfigDir', {});
+              if (res?.path) applyConfigPath(res.path);
+            } catch (err) {
+              setFailure(err?.message || String(err));
+            }
+          }
 
           function openSourceAt(line, hostAlias) {
             setSourceTarget(line ? { line, alias: hostAlias } : null);
@@ -2427,14 +2581,85 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
               }
               while (hlEnd > hlStart && !lines[hlEnd - 1].trim()) hlEnd--;
             }
+            const activePath = overview?.configPath || config?.configPath || '~/.ssh/config';
+            const isCustom = !!(overview?.isCustomConfig ?? config?.isCustomConfig);
+            const canPick = !!(overview?.canPickDir ?? config?.canPickDir);
+            const pathDirty = configPathDraft.trim() !== activePath;
+            const editorApps = openApps.filter(a => !FILE_MANAGER_APPS.has(a) && !TERMINAL_APPS.has(a));
+            const canReveal = typeof ctx.remote?.session?.openWorkspacePath === 'function' || openApps.some(a => FILE_MANAGER_APPS.has(a));
+            const canOpenEditor = typeof ctx.remote?.session?.openWorkspacePath === 'function' || editorApps.length > 0;
+            const isZh = (ctx.locale?.current?.() || navigator.language || '').toLowerCase().startsWith('zh');
+            const editableAliases = new Set(hosts.filter(x => x.editable).map(x => x.alias));
+            const editorItems = [
+              ...editorApps.map(appId => ({
+                id: appId,
+                label: openAppLabel(appId),
+                icon: h('img', { className: 'app-icon-img', src: `open-in-app/icon/${appId}`, alt: '' }),
+                onSelect: () => { void openConfigInEditor(appId); },
+              })),
+              ...(typeof ctx.remote?.session?.openWorkspacePath === 'function' ? [{
+                id: '__default__',
+                label: t('openSystemDefault'),
+                icon: h(IconEditOutlineRegular, { size: 13 }),
+                onSelect: () => { void openConfigInEditor('__default__'); },
+              }] : []),
+            ];
+
+            function renderCodeLine(lineText, idx) {
+              const ln = idx + 1;
+              const hl = hlStart > 0 && ln >= hlStart && ln <= hlEnd;
+              const trimmed = lineText.trim();
+              let isHost = false, content, trailing = null;
+              if (!trimmed) {
+                content = ' ';
+              } else if (trimmed.startsWith('#')) {
+                content = h('span', { className: 'code-comment' }, lineText);
+              } else {
+                const m = lineText.match(/^(\s*)([A-Za-z][A-Za-z0-9]*)(\s*=?\s*)(.*)$/);
+                if (m) {
+                  const [, lead, kw, sep, rest] = m;
+                  const low = kw.toLowerCase();
+                  if (low === 'host') {
+                    isHost = true;
+                    const firstAlias = rest.trim().split(/\s+/)[0];
+                    content = h(Fragment, null, lead, h('span', { className: 'code-kw' }, kw), sep, h('span', { className: 'code-host-alias' }, rest));
+                    if (firstAlias && editableAliases.has(firstAlias)) {
+                      trailing = h('button', {
+                        type: 'button', className: 'code-jump',
+                        onClick: () => { choose(firstAlias, 'config'); setView('list'); },
+                      }, t('editThisHost'), h(IconRightUpOutlineRegular, { size: 11 }));
+                    }
+                  } else {
+                    const hintPair = SSH_DIRECTIVE_HINTS[low];
+                    content = h(Fragment, null, lead, h('span', { className: 'code-kw' }, kw), sep, rest);
+                    if (hintPair) {
+                      trailing = h('span', { className: 'code-hint' }, isZh ? hintPair[0] : hintPair[1]);
+                    }
+                  }
+                } else {
+                  content = lineText;
+                }
+              }
+              return h('div', {
+                key: ln,
+                ref: ln === hlStart ? sourceLineRef : undefined,
+                className: 'code-line' + (isHost ? ' is-host' : '') + (hl ? ' hl' : ''),
+              },
+              h('span', { className: 'code-ln' }, String(ln)),
+              h('span', { className: 'code-txt' }, content),
+              trailing);
+            }
+
             return h('div', { className: 'detail-pane' },
-              h('div', { className: 'desk-col', style: { maxWidth: 840 } },
+              h('div', { className: 'desk-col', style: { maxWidth: 920 } },
+                (failure || notice) && h('div', { className: 'banner ' + (failure ? 'is-err' : 'is-ok'), role: failure ? 'alert' : 'status' }, failure || notice),
                 h('div', { className: 'desk-card' },
                   h('div', { className: 'card-head' },
                     h(IconTerminalOutlineRegular, { size: 15 }),
-                    h('span', { className: 'card-title' }, '~/.ssh/config'),
+                    h('span', { className: 'card-title' }, isCustom ? activePath.split(/[\\/]/).pop() : '~/.ssh/config'),
                     h(Tag, { tone: 'neutral' }, `${lines.length} ${t('linesCount')}`),
                     h(Tag, { tone: 'outline' }, t('readonlyTag')),
+                    isCustom && h(Tag, { tone: 'info' }, t('customTag')),
                     sourceTarget?.alias && h(Tag, { tone: 'info' }, `${t('locatedAt')}: ${sourceTarget.alias} (L${hlStart}${hlEnd > hlStart ? '-' + hlEnd : ''})`),
                     space,
                     sourceTarget?.alias && h(Button, {
@@ -2442,25 +2667,57 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                       icon: h(IconChevronLeftOutlineRegular, { size: 13 }),
                       onClick: () => setView('list'),
                     }, t('backList')),
-                    config?.text && h(Button, {
+                    canReveal && h(Button, {
                       variant: 'outline', size: 'sm',
+                      icon: h(IconFolderFallback, { size: 13 }),
+                      onClick: () => void openConfigFolder(),
+                    }, t('openFolder')),
+                    canOpenEditor && editorItems.length > 0 && h(Menu, {
+                      open: editorMenuOpen,
+                      onOpenChange: setEditorMenuOpen,
+                      items: editorItems,
+                      align: 'end',
+                      placement: 'bottom',
+                      trigger: h(Button, {
+                        variant: 'outline', size: 'sm',
+                        icon: h(IconEditOutlineRegular, { size: 13 }),
+                      }, t('openInEditor')),
+                    }),
+                    config?.text && h(Button, {
+                      variant: 'ghost', size: 'sm',
                       icon: h(copiedSource ? IconCheckOutlineRegular : IconCopyOutlineRegular, { size: 13 }),
                       onClick: copySource,
                     }, t(copiedSource ? 'copied' : 'copyAll'))),
+                  h('div', { className: 'cfg-loc' },
+                    h('form', {
+                      className: 'cfg-loc-row',
+                      onSubmit: e => { e.preventDefault(); if (pathDirty && !busy) applyConfigPath(configPathDraft.trim()); },
+                    },
+                    h('span', { style: { fontSize: 12, color: 'var(--sub)', fontWeight: 500, whiteSpace: 'nowrap' } }, t('configPathLabel')),
+                    h(Input, {
+                      className: 'cfg-loc-input',
+                      value: configPathDraft,
+                      disabled: !!busy,
+                      spellCheck: false,
+                      placeholder: overview?.defaultConfigPath || '~/.ssh/config',
+                      onChange: e => setConfigPathDraft(e.target.value),
+                    }),
+                    canPick && h(Button, {
+                      variant: 'outline', size: 'sm', disabled: !!busy,
+                      icon: h(IconFolderFallback, { size: 13 }),
+                      onClick: () => void pickConfigFolder(),
+                    }, t('pickFolder')),
+                    pathDirty && h(Button, {
+                      type: 'submit', variant: 'primary', size: 'sm', disabled: !!busy,
+                    }, t('applyPath')),
+                    isCustom && h(Button, {
+                      variant: 'ghost', size: 'sm', disabled: !!busy,
+                      onClick: () => applyConfigPath(''),
+                    }, t('resetDefaultPath'))),
+                    h('small', null, t('configPathHint'))),
                   !config?.text
                     ? h('div', { className: 'empty-card' }, t('unavailable'))
-                    : h('div', { className: 'code-view', tabIndex: 0 },
-                      lines.map((lineText, idx) => {
-                        const ln = idx + 1;
-                        const hl = hlStart > 0 && ln >= hlStart && ln <= hlEnd;
-                        return h('div', {
-                          key: ln,
-                          ref: ln === hlStart ? sourceLineRef : undefined,
-                          className: 'code-line' + (hl ? ' hl' : ''),
-                        },
-                        h('span', { className: 'code-ln' }, String(ln)),
-                        h('span', { className: 'code-txt' }, lineText || ' '));
-                      })))));
+                    : h('div', { className: 'code-view', tabIndex: 0 }, lines.map(renderCodeLine)))));
           }
 
           const hostStatusTag = () => {

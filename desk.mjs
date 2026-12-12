@@ -1,8 +1,9 @@
+import path from 'node:path'
 import { createEngine } from './engine.mjs'
 import { login, vaultKey } from './auth.mjs'
 import { vault as windowsVault } from './vault.mjs'
 import { readConfig, previewConfig, saveConfig } from './config.mjs'
-import { readPolicy, getHostPolicy, resolveConnectionMode, saveGlobalPolicy, saveHostPolicy, saveMetricsConfig } from './policy.mjs'
+import { defaultConfigPath, resolveConfigFile, readPolicy, getHostPolicy, resolveConnectionMode, saveGlobalPolicy, saveHostPolicy, saveMetricsConfig } from './policy.mjs'
 import { formatCredentialHostKey } from './core/transport.mjs'
 
 const str = description => ({type:'string',description})
@@ -59,6 +60,14 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
 
   const sandboxMode = agent => agent?.session ? ctx.sandboxPolicy.resolve({session:agent.session}).mode : null
   const approver = () => ctx.get?.('approval') ?? ctx.approval
+  const dirPicker = () => ctx.get?.('directoryPicker') ?? ctx.directoryPicker
+  const canPickDir = () => {
+    try { return dirPicker()?.capability?.()?.kind === 'native' } catch { return false }
+  }
+  const activeConfigFile = () => {
+    if (file) return file
+    try { return resolveConfigFile(readPolicy().sshConfigPath) } catch { return defaultConfigPath }
+  }
   const hasApproval = () => typeof approver()?.request === 'function'
   const canAuthorize = agent => {
     const mode = sandboxMode(agent)
@@ -69,7 +78,7 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
 
   function autoHostsWithMeta() {
     try {
-      const config = readConfig(file)
+      const config = readConfig(activeConfigFile())
       const policy = readPolicy(file)
       return config.hosts
         .map(h => ({ alias: h.alias, ...getHostPolicy(policy, h.alias) }))
@@ -218,7 +227,8 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
 
   function buildOverview() {
     let config = { hosts: [], revision: '', text: '' }
-    try { config = readConfig(file) } catch {}
+    const cfgPath = activeConfigFile()
+    try { config = readConfig(cfgPath) } catch {}
     const policy = readPolicy(file)
     const hostSessions = new Map()
     const allSessions = []
@@ -298,6 +308,11 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
       vault: !!trackedVault.available,
       connectionMode: policy.connectionMode,
       standbyIdleMin: policy.standbyIdleMin,
+      configPath: path.resolve(cfgPath),
+      configDir: path.dirname(path.resolve(cfgPath)),
+      defaultConfigPath: path.resolve(defaultConfigPath),
+      isCustomConfig: !file && path.resolve(cfgPath) !== path.resolve(defaultConfigPath),
+      canPickDir: canPickDir(),
       hosts: hostRows,
       sessions: allSessions,
       metricsConfig: policy.metrics,
@@ -379,9 +394,46 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
       ...(row?.login ? {switching: row.login.alias} : {}),
     })
     switch (kind) {
-      case 'config': return readConfig(file)
-      case 'preview': return previewConfig(data, file)
-      case 'save': return saveConfig(data, file)
+      case 'config': {
+        const cfgPath = activeConfigFile()
+        return {
+          ...readConfig(cfgPath),
+          configPath: path.resolve(cfgPath),
+          configDir: path.dirname(path.resolve(cfgPath)),
+          defaultConfigPath: path.resolve(defaultConfigPath),
+          isCustomConfig: !file && path.resolve(cfgPath) !== path.resolve(defaultConfigPath),
+          canPickDir: canPickDir(),
+        }
+      }
+      case 'preview': return previewConfig(data, activeConfigFile())
+      case 'save': return saveConfig(data, activeConfigFile())
+      case 'setConfigPath': {
+        if (map !== management) throw Error('Unknown SSH action')
+        if (file) throw Error('SSH config path is fixed in this environment')
+        if (typeof data.path !== 'string') throw Error('Invalid SSH config path')
+        saveGlobalPolicy({ sshConfigPath: data.path }, file)
+        const cfgPath = activeConfigFile()
+        let config = null
+        try {
+          config = {
+            ...readConfig(cfgPath),
+            configPath: path.resolve(cfgPath),
+            configDir: path.dirname(path.resolve(cfgPath)),
+            defaultConfigPath: path.resolve(defaultConfigPath),
+            isCustomConfig: path.resolve(cfgPath) !== path.resolve(defaultConfigPath),
+            canPickDir: canPickDir(),
+          }
+        } catch {}
+        return { overview: buildOverview(), config }
+      }
+      case 'pickConfigDir': {
+        if (map !== management) throw Error('Unknown SSH action')
+        const cap = dirPicker()?.capability?.()
+        if (!cap || cap.kind !== 'native') return { unsupported: true }
+        const picked = await cap.pick(signal)
+        if (!picked) return { cancelled: true }
+        return { path: picked }
+      }
       case 'status': return status()
       case 'overview': {
         if (map !== management) throw Error('Unknown SSH action')
@@ -465,7 +517,8 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
       }
       case 'connect': {
         const { alias, password, revision, save, force, standby } = data
-        const config = readConfig(file)
+        const cfgPath = activeConfigFile()
+        const config = readConfig(cfgPath)
         if (revision !== undefined && config.revision !== revision) throw Error('SSH 配置已更改，请刷新后重试')
         if (!config.hosts.some(h => h.alias === alias)) throw Error('请选择已配置的 SSH 主机')
         if (password !== undefined) {
@@ -498,7 +551,8 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
         const engine = make()
         const attempt = login(engine, alias, trackedVault, undefined, {
           password, save: save === true,
-          unchanged() { try { return readConfig(file).revision === config.revision } catch { return false } },
+          sshConfigPath: cfgPath,
+          unchanged() { try { return readConfig(cfgPath).revision === config.revision } catch { return false } },
           finish(success) {
             if (row.login !== attempt) return
             row.login = undefined
@@ -569,7 +623,8 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
   }
 
   async function silentConnectForAgent(agent, alias, signal) {
-    const config = readConfig(file)
+    const cfgPath = activeConfigFile()
+    const config = readConfig(cfgPath)
     const policy = readPolicy(file)
     if (!config.hosts.some(h => h.alias === alias) || !getHostPolicy(policy, alias).autoConnect) {
       throw Error(`SSH host "${alias}" is not enabled for autonomous agent connection.`)
@@ -595,6 +650,7 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
     let triedVault = false
     try {
       await engine.connect(alias, signal, {
+        sshConfigPath: cfgPath,
         promptAuth: async req => {
           if (req.kind !== 'password' || req.alias !== alias || triedVault || !trackedVault.available || !req.fingerprint?.startsWith('SHA256:')) {
             return undefined
@@ -639,7 +695,7 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
         if (name === 'ssh_connect') {
           if (!agent?.id || !canAuthorize(agent)) throw Error('SSH requires permission to connect.')
           if (typeof args?.host !== 'string' || !args.host) throw Error('Invalid SSH host')
-          const cfg = readConfig(file), pol = readPolicy(file)
+          const cfg = readConfig(activeConfigFile()), pol = readPolicy(file)
           if (!cfg.hosts.some(h => h.alias === args.host) || !getHostPolicy(pol, args.host).autoConnect) {
             throw Error(`SSH host "${args.host}" is not enabled for autonomous agent connection.`)
           }

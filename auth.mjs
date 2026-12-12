@@ -29,7 +29,7 @@ class LoginCache extends MemoryCredentialCache {
 
 // One owner-only, session-local exchange. Each RPC settles with a single
 // challenge or the final state. The handshake outlives individual RPC signals.
-export function login(engine, alias, vault, ttl=120000, {password,save,unchanged,finish}={}) {
+export function login(engine, alias, vault, ttl=120000, {password,save,unchanged,finish,sshConfigPath}={}) {
   const passwordOnly = password !== undefined
   let stale = false, success = false
   const controller = new AbortController()
@@ -102,7 +102,7 @@ export function login(engine, alias, vault, ttl=120000, {password,save,unchanged
     const result=wait(signal)
     void (async()=>{
       try {
-        const status=await engine.connect(alias,controller.signal,{confirmHostKey,promptAuth,credentialCache:cache,passwordOnly})
+        const status=await engine.connect(alias,controller.signal,{confirmHostKey,promptAuth,credentialCache:cache,passwordOnly,...(sshConfigPath ? {sshConfigPath} : {})})
         controller.signal.throwIfAborted()
         if(passwordOnly && !cache.verified) throw Error('Password not verified')
         // The transport commits credentials only after SSH authentication succeeds.

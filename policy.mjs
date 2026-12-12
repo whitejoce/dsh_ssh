@@ -2,11 +2,37 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-const defaultConfigPath = path.join(os.homedir(), '.ssh', 'config')
+export const defaultConfigPath = path.join(os.homedir(), '.ssh', 'config')
 const MAX_CUSTOM_METRICS = 8
 const VALID_GLOBAL_MODES = new Set(['shared', 'isolated'])
 const VALID_HOST_MODES = new Set(['inherit', 'shared', 'isolated'])
 const DEFAULT_STANDBY_IDLE_MIN = 15
+
+export function resolveConfigFile(rawPath) {
+  if (typeof rawPath !== 'string' || !rawPath.trim()) return defaultConfigPath
+  let s = rawPath.trim()
+  if (/[\0\r\n]/.test(s) || s.length > 512) throw new Error('Invalid SSH config path')
+  const trailingSep = /[\\/]+$/.test(s)
+  if (s === '~') s = os.homedir()
+  else if (s.startsWith('~/') || s.startsWith('~\\')) s = path.join(os.homedir(), s.slice(2))
+  if (!path.isAbsolute(s)) throw new Error('SSH config path must be absolute')
+  const resolved = path.resolve(s)
+  if (trailingSep) return path.join(resolved, 'config')
+  try {
+    if (fs.statSync(resolved).isDirectory()) return path.join(resolved, 'config')
+  } catch {}
+  return resolved
+}
+
+function normalizeSshConfigPath(raw) {
+  if (typeof raw !== 'string' || !raw.trim()) return ''
+  try {
+    const resolved = resolveConfigFile(raw)
+    return path.resolve(resolved) === path.resolve(defaultConfigPath) ? '' : resolved
+  } catch {
+    return ''
+  }
+}
 
 export function policyPathFor(configFile = defaultConfigPath) {
   return path.join(path.dirname(path.resolve(configFile)), 'dsh-ssh.json')
@@ -61,6 +87,7 @@ function emptyPolicy(file) {
   return {
     connectionMode: 'shared',
     standbyIdleMin: DEFAULT_STANDBY_IDLE_MIN,
+    sshConfigPath: '',
     hosts: Object.create(null),
     metrics: { custom: [] },
     file,
@@ -90,6 +117,7 @@ export function readPolicy(configFile = defaultConfigPath) {
     return {
       connectionMode: normalizeGlobalMode(parsed?.connectionMode),
       standbyIdleMin: normalizeStandbyIdleMin(parsed?.standbyIdleMin),
+      sshConfigPath: normalizeSshConfigPath(parsed?.sshConfigPath),
       hosts,
       metrics: { custom },
       file,
@@ -115,9 +143,11 @@ function writePolicyObject(configFile, next) {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
   const stat = fs.lstatSync(file, { throwIfNoEntry: false })
   if (stat && (!stat.isFile() || stat.nlink !== 1)) throw new Error('Unsafe SSH policy file')
+  const sshConfigPath = normalizeSshConfigPath(next.sshConfigPath)
   const payload = JSON.stringify({
     connectionMode: normalizeGlobalMode(next.connectionMode),
     standbyIdleMin: normalizeStandbyIdleMin(next.standbyIdleMin),
+    ...(sshConfigPath ? { sshConfigPath } : {}),
     hosts: next.hosts,
     metrics: next.metrics,
   }, null, 2) + '\n'
@@ -131,7 +161,7 @@ function writePolicyObject(configFile, next) {
   return readPolicy(configFile)
 }
 
-export function saveGlobalPolicy({ connectionMode, standbyIdleMin }, configFile = defaultConfigPath) {
+export function saveGlobalPolicy({ connectionMode, standbyIdleMin, sshConfigPath }, configFile = defaultConfigPath) {
   const current = readPolicy(configFile)
   let nextMode = current.connectionMode
   if (connectionMode !== undefined) {
@@ -145,9 +175,21 @@ export function saveGlobalPolicy({ connectionMode, standbyIdleMin }, configFile 
     }
     nextIdle = standbyIdleMin
   }
+  let nextConfigPath = current.sshConfigPath
+  if (sshConfigPath !== undefined) {
+    if (typeof sshConfigPath !== 'string') throw new Error('Invalid SSH config path')
+    const trimmed = sshConfigPath.trim()
+    if (!trimmed) {
+      nextConfigPath = ''
+    } else {
+      const resolved = resolveConfigFile(trimmed)
+      nextConfigPath = path.resolve(resolved) === path.resolve(defaultConfigPath) ? '' : resolved
+    }
+  }
   return writePolicyObject(configFile, {
     connectionMode: nextMode,
     standbyIdleMin: nextIdle,
+    sshConfigPath: nextConfigPath,
     hosts: current.hosts,
     metrics: current.metrics,
   })
@@ -181,6 +223,7 @@ export function saveHostPolicy({ alias, autoConnect, connectionMode, note, defau
   return writePolicyObject(configFile, {
     connectionMode: current.connectionMode,
     standbyIdleMin: current.standbyIdleMin,
+    sshConfigPath: current.sshConfigPath,
     hosts,
     metrics: current.metrics,
   })
@@ -202,6 +245,7 @@ export function saveMetricsConfig({ custom }, configFile = defaultConfigPath) {
   return writePolicyObject(configFile, {
     connectionMode: current.connectionMode,
     standbyIdleMin: current.standbyIdleMin,
+    sshConfigPath: current.sshConfigPath,
     hosts: current.hosts,
     metrics: { custom: normalized },
   })

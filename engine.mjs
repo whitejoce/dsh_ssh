@@ -182,6 +182,7 @@ function selection(alias, auth) {
   const outputStore = new ScopedOutputStore({ callLimitBytes: 8192, turnLimitBytes: 32768 });
   const runtime = new SessionRuntime({
     useSshG: false,
+    ...(auth?.sshConfigPath ? { sshConfigPath: auth.sshConfigPath } : {}),
     maxConnectTransientRetries: 0,
     credentialCache: auth?.credentialCache,
     transportFactory: deps => {

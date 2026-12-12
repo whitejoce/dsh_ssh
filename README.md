@@ -1,14 +1,14 @@
 # dsh-ssh
-
+> `Pi Agent `实现 请看我的 [pi-extensions](https://github.com/whitejoce/pi-extensions) !
 DeepSeek Harness (DSH) 的 SSH 主机管理、连接池复用与会话级 SSH/SFTP 工具插件。
+
+
 
 ## 效果预览
 
-### 浅色主题（Light Theme）
-![DSH SSH 浅色主题预览](imgs/demo-light.png)
-
-### 深色主题（Dark Theme）
-![DSH SSH 深色主题预览](imgs/demo-dark.png)
+| 浅色主题（Light Theme） | 深色主题（Dark Theme） |
+| :---: | :---: |
+| ![DSH SSH 浅色主题预览](imgs/demo-light.png) | ![DSH SSH 深色主题预览](imgs/demo-dark.png) |
 
 ## 核心特性
 

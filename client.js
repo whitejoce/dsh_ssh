@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
     const { createPortal } = require('react-dom');
     const ui = require('@deepseek-ai/dsh-client-ui-primitives');
     const {
-      Button, Input, Checkbox, Switch, StateDot, Tag, MenuSurface, SegmentedTabs, Modal, useDismissOnOutsidePointer,
+      Button, Input, Checkbox, Switch, StateDot, Tag, Menu, MenuSurface, SegmentedTabs, Modal, useDismissOnOutsidePointer,
       DisclosureRow, TerminalBlock, TextShimmer,
       IconSearchOutlineRegular, IconEyeOutlineRegular, IconEyeOffOutlineRegular,
       IconChevronDownOutlineRegular, IconChevronRightOutlineRegular, IconChevronLeftOutlineRegular,
@@ -217,8 +217,15 @@ window.__ModuleLoader__.load({
 .sshDesk .tabby-tab[aria-selected=true]{color:var(--dsw-alias-label-primary)}
 .sshDesk .tabby-tab[aria-selected=true]::after{content:'';position:absolute;left:0;right:0;bottom:-0.5px;height:2px;border-radius:2px;background:var(--dsw-alias-label-primary)}
 .sshDesk .tabby-row1{display:grid;grid-template-columns:116px minmax(0,1fr) 92px;gap:12px}
-.sshDesk .tabby-select{width:100%;height:32px;padding:0 10px;border:0.5px solid var(--dsw-alias-border-l4,var(--edge));border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;outline:none;cursor:pointer}
-.sshDesk .tabby-select:focus{border-color:var(--dsw-alias-state-business-primary,var(--accent))}
+.sshDesk .select-menu-full{display:block;width:100%}
+.sshDesk .dsh-select-trigger{display:inline-flex;align-items:center;justify-content:space-between;gap:8px;height:32px;padding:0 9px 0 10px;border:0.5px solid var(--dsw-alias-border-l4,var(--edge));border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;cursor:pointer;transition:border-color 100ms ease,background 100ms ease}
+.sshDesk .dsh-select-trigger.full{width:100%;background:var(--dsw-alias-bg-layer-2)}
+.sshDesk .dsh-select-trigger.compact{height:26px;padding:0 7px 0 9px;border-radius:7px;font-size:12px;min-width:96px}
+.sshDesk .dsh-select-trigger:hover:not(:disabled){background:var(--hover);border-color:color-mix(in srgb,var(--accent) 45%,var(--edge))}
+.sshDesk .dsh-select-trigger[aria-expanded=true]{border-color:var(--dsw-alias-state-business-primary,var(--accent))}
+.sshDesk .dsh-select-trigger:disabled{opacity:.5;cursor:default}
+.sshDesk .dsh-select-trigger .chev{display:inline-flex;flex:none;color:var(--sub);transition:transform 120ms ease}
+.sshDesk .dsh-select-trigger[aria-expanded=true] .chev{transform:rotate(180deg)}
 .sshDesk .auth-seg{display:grid;grid-template-columns:repeat(3,1fr);border-radius:var(--dsw-radius-md,10px);border:0.5px solid var(--edge);background:var(--dsw-alias-bg-layer-2);overflow:hidden}
 .sshDesk .auth-seg-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px 8px;border:0;border-right:0.5px solid var(--edge);background:transparent;color:var(--sub);font:inherit;font-size:12.5px;cursor:pointer;transition:background 100ms ease,color 100ms ease}
 .sshDesk .auth-seg-btn:last-child{border-right:0}
@@ -311,8 +318,6 @@ window.__ModuleLoader__.load({
 .sshDesk .mode-pill{border:0;background:transparent;color:var(--sub);font:inherit;font-size:11.5px;padding:2px 8px;border-radius:6px;cursor:pointer;transition:background 80ms ease,color 80ms ease}
 .sshDesk .mode-pill:hover:not(:disabled){color:var(--dsw-alias-label-primary)}
 .sshDesk .mode-pill.on{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);font-weight:500}
-.sshDesk .idle-select{height:24px;padding:0 6px;border:0.5px solid var(--edge);border-radius:7px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:11.5px;outline:none;cursor:pointer}
-.sshDesk .idle-select:focus{border-color:var(--accent)}
 .sshDesk .overview-stat{font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums}
 .sshDesk .topo-scroll{flex:1 1 auto;min-height:0;overflow:auto;padding:22px 24px 32px;background-image:radial-gradient(color-mix(in srgb,var(--sub) 18%,transparent) 1px,transparent 1px);background-size:20px 20px}
 .sshDesk .topo-stage{position:relative;width:100%;max-width:1100px;min-height:360px;margin:0 auto;display:grid;grid-template-columns:minmax(220px,280px) 120px minmax(280px,380px);justify-content:space-between;align-items:center;gap:16px;padding:10px 8px}
@@ -1101,6 +1106,33 @@ window.__ModuleLoader__.load({
                 vault && h('small', null, savedState === true ? t('binding') : t('pwdNoneDesc'))));
         }
 
+        function SelectMenu({ value, options, disabled, onChange, compact = false, fullWidth = false, ariaLabel }) {
+          const [open, setOpen] = useState(false);
+          const current = options.find(o => o.id === value) || options[0];
+          return h(Menu, {
+            open,
+            portal: true,
+            compact,
+            minWidthFromAnchor: true,
+            selectedId: value,
+            items: options,
+            onClose: () => setOpen(false),
+            onSelect: id => { setOpen(false); if (id !== value) onChange(id); },
+            className: fullWidth ? 'select-menu-full' : undefined,
+            anchor: h('button', {
+              type: 'button',
+              className: 'dsh-select-trigger' + (compact ? ' compact' : '') + (fullWidth ? ' full' : ''),
+              disabled,
+              'aria-haspopup': 'menu',
+              'aria-expanded': open,
+              'aria-label': ariaLabel,
+              onClick: () => { if (!disabled) setOpen(v => !v); },
+            },
+            h('span', { className: 'cut' }, current?.label || ''),
+            h('span', { className: 'chev', 'aria-hidden': true }, h(IconChevronDownOutlineRegular, { size: compact ? 13 : 14 }))),
+          });
+        }
+
         function OverviewMap({ overview, filter, setFilter, sourceAgentId, busy, t, onOpenHost, onOpenSession, onConnectHost, onDisconnectHost, onDisconnectSession, onChangeGlobalPolicy }) {
           const stageRef = useRef(null), hubRef = useRef(null);
           const sessRefs = useRef(new Map()), hostRefs = useRef(new Map());
@@ -1202,18 +1234,22 @@ window.__ModuleLoader__.load({
                       className: 'mode-pill' + (globalMode === 'isolated' ? ' on' : ''),
                       onClick: () => globalMode !== 'isolated' && onChangeGlobalPolicy({ connectionMode: 'isolated' }),
                     }, t('modeIsolated')))),
-                h('label', { className: 'overview-ctrl' },
+                h('div', { className: 'overview-ctrl' },
                   h('span', null, t('standbyIdleLabel')),
-                  h('select', {
-                    className: 'idle-select', value: String(idleMin), disabled: !!busy,
-                    'aria-label': t('standbyIdleLabel'),
-                    onChange: e => onChangeGlobalPolicy({ standbyIdleMin: Number(e.target.value) }),
-                  },
-                  h('option', { value: '0' }, t('standbyNever')),
-                  h('option', { value: '5' }, `5 ${t('standbyMin')}`),
-                  h('option', { value: '15' }, `15 ${t('standbyMin')}`),
-                  h('option', { value: '30' }, `30 ${t('standbyMin')}`),
-                  h('option', { value: '60' }, `60 ${t('standbyMin')}`)))),
+                  h(SelectMenu, {
+                    compact: true,
+                    disabled: !!busy,
+                    value: String(idleMin),
+                    ariaLabel: t('standbyIdleLabel'),
+                    options: [
+                      { id: '0', label: t('standbyNever') },
+                      { id: '5', label: `5 ${t('standbyMin')}` },
+                      { id: '15', label: `15 ${t('standbyMin')}` },
+                      { id: '30', label: `30 ${t('standbyMin')}` },
+                      { id: '60', label: `60 ${t('standbyMin')}` },
+                    ],
+                    onChange: v => onChangeGlobalPolicy({ standbyIdleMin: Number(v) }),
+                  }))),
               h('div', { className: 'overview-right' },
                 h('button', {
                   type: 'button',
@@ -1839,18 +1875,22 @@ window.__ModuleLoader__.load({
                     : h(Fragment, null,
                       h('form', { id: 'sshDeskForm', onSubmit: review, style: { display: 'flex', flexDirection: 'column', gap: 14 } },
                         h('div', { className: 'tabby-row1' },
-                          h('label', { className: 'field' },
+                          h('div', { className: 'field' },
                             h('span', { className: 'field-head' }, h('span', null, t('connType'))),
-                            h('select', {
-                              className: 'tabby-select', value: jumpOpen ? 'jump' : 'direct', disabled: !editable || !!busy,
-                              onChange: e => {
-                                const next = e.target.value;
+                            h(SelectMenu, {
+                              fullWidth: true,
+                              disabled: !editable || !!busy,
+                              value: jumpOpen ? 'jump' : 'direct',
+                              ariaLabel: t('connType'),
+                              options: [
+                                { id: 'direct', label: t('connDirect') },
+                                { id: 'jump', label: t('connJump') },
+                              ],
+                              onChange: next => {
                                 setConnModeType(next);
                                 if (next === 'direct') setDraft(old => ({ ...old, ProxyJump: '' }));
                               },
-                            },
-                            h('option', { value: 'direct' }, t('connDirect')),
-                            h('option', { value: 'jump' }, t('connJump')))),
+                            })),
                           fieldInput('HostName', 1),
                           fieldInput('Port', 2)),
                         h('div', { className: 'grid-secondary' }, fieldInput('Host', 0), fieldInput('User', 3)),

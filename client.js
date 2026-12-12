@@ -163,6 +163,16 @@ window.__ModuleLoader__.load({
       hostSettingsJump: ['主机设置', 'Host settings'],
       tabGeneral: ['通用', 'General'],
       tabAgent: ['Agent 与隔离', 'Agent & isolation'],
+      railStatus: ['运行概况', 'Status'],
+      railSessions: ['使用中的会话', 'Sessions'],
+      railNoSession: ['暂无会话使用此主机', 'No session is using this host'],
+      railOffline: ['未连接。连接后显示实时资源占用。', 'Not connected. Connect to see live resource usage.'],
+      railPolicy: ['Agent 策略', 'Agent policy'],
+      railEdit: ['编辑', 'Edit'],
+      railAuto: ['自主连接', 'Auto-connect'],
+      railOn: ['已开启', 'On'],
+      railOff: ['未开启', 'Off'],
+      railNone: ['未设置', 'Not set'],
       connType: ['连接方式', 'Connection'],
       connDirect: ['直连', 'Direct'],
       connJump: ['跳板机', 'Jump host'],
@@ -207,6 +217,39 @@ window.__ModuleLoader__.load({
 .sshDesk .fail{color:var(--bad);overflow-wrap:anywhere;max-height:80px;overflow:auto;font-size:12px}
 .sshDesk .detail-pane{overflow-y:auto;overscroll-behavior:contain;min-height:0;padding:24px clamp(20px,4cqw,40px) 40px}
 .sshDesk .desk-col{width:100%;max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.sshDesk .desk-col.wide{max-width:1120px}
+.sshDesk .desk-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+.sshDesk .desk-main{display:flex;flex-direction:column;gap:14px;min-width:0}
+.sshDesk .desk-rail{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;align-items:start;min-width:0}
+@container(min-width:1180px){.sshDesk .desk-grid.has-rail{grid-template-columns:minmax(0,1fr) 284px;gap:20px}.sshDesk .desk-rail{grid-template-columns:100%;position:sticky;top:0}}
+.sshDesk .rail-card .card-head{padding:9px 12px;gap:6px;min-height:40px}
+.sshDesk .rail-card .card-title{font-size:12.5px}
+.sshDesk .rail-body{padding:12px;display:flex;flex-direction:column;gap:10px}
+.sshDesk .rail-empty{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.sshDesk .rail-muted{color:var(--sub);font-size:12px;line-height:1.5}
+.sshDesk .rail-gauges{display:flex;flex-direction:column;gap:8px;width:100%;padding:10px;border:0.5px solid var(--edge);border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-2);color:inherit;font:inherit;text-align:left;cursor:pointer;transition:border-color 120ms ease}
+.sshDesk .rail-gauges:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--edge))}
+.sshDesk .rail-gauges:focus-visible{outline:2px solid var(--dsw-focus-ring-color,var(--accent));outline-offset:1px}
+.sshDesk .rail-g{display:flex;flex-direction:column;gap:4px}
+.sshDesk .rail-g-top{display:flex;justify-content:space-between;gap:6px;font-size:11.5px;color:var(--sub);font-variant-numeric:tabular-nums}
+.sshDesk .rail-g-top b{color:var(--dsw-alias-label-primary);font-weight:600}
+.sshDesk .rail-bar{height:4px;border-radius:999px;background:var(--edge);overflow:hidden}
+.sshDesk .rail-bar i{display:block;height:100%;border-radius:inherit;background:var(--ok);transition:width 180ms ease}
+.sshDesk .rail-bar i.mid{background:var(--warn)}.sshDesk .rail-bar i.high{background:var(--bad)}
+.sshDesk .rail-meta{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--sub);font-variant-numeric:tabular-nums}
+.sshDesk .rail-meta b{margin-left:5px;color:var(--dsw-alias-label-primary);font-weight:500}
+.sshDesk .rail-label{display:flex;align-items:center;gap:6px;padding-top:10px;border-top:0.5px solid var(--edge);font-size:11.5px;font-weight:600;color:var(--sub)}
+.sshDesk .rail-count{min-width:18px;padding:0 5px;border-radius:999px;background:var(--hover);text-align:center;font-weight:500;font-variant-numeric:tabular-nums}
+.sshDesk .rail-sessions{display:flex;flex-direction:column;gap:2px;margin:0 -6px}
+.sshDesk .rail-sess{display:flex;align-items:center;gap:8px;width:100%;padding:6px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;text-align:left;cursor:pointer}
+.sshDesk .rail-sess:hover:enabled{background:var(--hover)}.sshDesk .rail-sess:disabled{cursor:default}
+.sshDesk .rail-ext{display:inline-flex;color:var(--sub);opacity:0;transition:opacity 100ms ease}.sshDesk .rail-sess:hover .rail-ext{opacity:1}
+.sshDesk .rail-kv{margin:0;padding:4px 12px 8px;display:flex;flex-direction:column}
+.sshDesk .rail-kv-row{display:grid;grid-template-columns:72px minmax(0,1fr);gap:8px;align-items:baseline;padding:6px 0;font-size:12px}
+.sshDesk .rail-kv-row+.rail-kv-row{border-top:0.5px solid color-mix(in srgb,var(--edge) 70%,transparent)}
+.sshDesk .rail-kv dt{color:var(--sub)}
+.sshDesk .rail-kv dd{margin:0;color:var(--dsw-alias-label-primary);text-align:right}
+.sshDesk .rail-kv dd.is-ok{color:var(--ok)}.sshDesk .rail-kv dd.is-muted{color:var(--sub);opacity:.75}.sshDesk .rail-kv dd.is-mono{font-family:var(--mono);font-size:11.5px}
 .sshDesk .hero-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .sshDesk .hero-title{font-size:20px;line-height:28px;font-weight:600;margin:0;color:var(--dsw-alias-label-primary)}
 .sshDesk .hero-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;font-size:12.5px;line-height:1.5;font-variant-numeric:tabular-nums;color:var(--sub)}
@@ -236,7 +279,6 @@ window.__ModuleLoader__.load({
 .sshDesk .danger-btn{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border:0.5px solid color-mix(in srgb,var(--bad) 45%,transparent);border-radius:var(--dsw-radius-md,8px);background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad);font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;transition:background 100ms ease}
 .sshDesk .danger-btn:hover:not(:disabled){background:color-mix(in srgb,var(--bad) 24%,transparent)}
 .sshDesk .danger-btn:disabled{opacity:.45;cursor:default}
-.sshDesk .live-strip{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;border-radius:var(--dsw-radius-md,10px);border:0.5px solid color-mix(in srgb,var(--ok) 35%,var(--edge));background:color-mix(in srgb,var(--ok) 6%,var(--dsw-alias-bg-layer-1));font-size:12.5px}
 .sshDesk .source-link{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border:0;border-radius:6px;background:transparent;color:var(--sub);font:12px/1.4 var(--mono);cursor:pointer;transition:background 80ms ease,color 80ms ease}
 .sshDesk .source-link:hover{background:var(--hover);color:var(--accent)}
 .sshDesk .code-view{max-height:calc(100dvh - 190px);overflow:auto;padding:8px 0;font:12px/1.65 var(--mono);tab-size:4}
@@ -320,14 +362,14 @@ window.__ModuleLoader__.load({
 .sshDesk .mode-pill:hover:not(:disabled){color:var(--dsw-alias-label-primary)}
 .sshDesk .mode-pill.on{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);font-weight:500}
 .sshDesk .overview-stat{font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums}
-.sshDesk .topo-scroll{flex:1 1 auto;min-height:0;overflow:auto;padding:22px 24px 32px;background-image:radial-gradient(color-mix(in srgb,var(--sub) 18%,transparent) 1px,transparent 1px);background-size:20px 20px}
-.sshDesk .topo-stage{position:relative;width:100%;max-width:1100px;min-height:360px;margin:0 auto;display:grid;grid-template-columns:minmax(220px,280px) 120px minmax(280px,380px);justify-content:space-between;align-items:center;gap:16px;padding:10px 8px}
+.sshDesk .topo-scroll{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;padding:22px 24px 32px;background-image:radial-gradient(color-mix(in srgb,var(--sub) 18%,transparent) 1px,transparent 1px);background-size:20px 20px}
+.sshDesk .topo-stage{position:relative;width:100%;max-width:1100px;min-height:360px;margin:auto;flex:none;display:grid;grid-template-columns:minmax(220px,280px) 120px minmax(280px,380px);justify-content:space-between;align-items:center;gap:16px;padding:10px 8px}
 .sshDesk .topo-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 .sshDesk .topo-edge{fill:none;stroke-linecap:round;transition:stroke-opacity 150ms ease,stroke-width 150ms ease}
 .sshDesk .topo-edge.active{stroke:var(--ok);stroke-width:2}
 .sshDesk .topo-edge.isolated{stroke:var(--accent);stroke-width:2;stroke-dasharray:6 3}
 .sshDesk .topo-edge.standby{stroke:var(--sub);stroke-width:1.5;stroke-opacity:.65}
-.sshDesk .topo-edge.offline{stroke:var(--edge);stroke-width:1.1;stroke-dasharray:4 4;stroke-opacity:.55}
+.sshDesk .topo-edge.offline{stroke:var(--edge);stroke-width:1.1;stroke-dasharray:4 4;stroke-opacity:.32}
 .sshDesk .topo-edge.error{stroke:var(--bad);stroke-width:1.6;stroke-dasharray:4 3}
 .sshDesk .topo-edge.connecting{stroke:var(--warn);stroke-width:1.8;stroke-dasharray:5 3;animation:sshFlowDash 1.1s linear infinite}
 .sshDesk .topo-edge.dim{stroke-opacity:.14}
@@ -414,6 +456,7 @@ window.__ModuleLoader__.load({
 .dss-ext{display:inline-flex;flex:none;margin-left:auto;color:var(--ds-muted)}
 .dss-split{border-top:0.5px solid var(--ds-sep);margin:4px 2px}
 .dss-info{padding:6px 8px;color:var(--ds-muted);font-size:12px;display:flex;flex-direction:column;gap:4px}
+.dss-hint{padding:0 8px 6px 32px;font-size:11px;line-height:1.45;color:var(--ds-muted);white-space:normal}
 .dss-line{display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}.dss-line strong{color:var(--dsw-alias-label-primary);font-size:14px;font-weight:600}
 .dss-addr{display:block;font-size:12px;line-height:1.45;font-variant-numeric:tabular-nums;color:var(--ds-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dss-error{color:var(--ds-warn);font-size:12px}
@@ -886,7 +929,7 @@ window.__ModuleLoader__.load({
               className: 'dss-row dss-host-main',
               disabled: pending || x.missing,
               'aria-pressed': active,
-              title: title + '\n' + t('intent'),
+              'aria-label': title,
             }),
             h('button', {
               type: 'button', className: 'dss-arrow',
@@ -943,7 +986,8 @@ window.__ModuleLoader__.load({
             s?.error && h('div', { role: 'alert', className: 'dss-error' }, s.error)),
             divider(),
             pending && !authenticating && info(t('swAuthBusy')),
-            !item.missing && rowBtn([h('span', { key: 'i', className: 'dss-lead' }, h(IconWifiOutlineRegular, { size: 14 })), t(selected ? 'swReconnect' : 'connect')], () => change(preview, true), { disabled: pending, title: t('intent') }),
+            !item.missing && rowBtn([h('span', { key: 'i', className: 'dss-lead' }, h(IconWifiOutlineRegular, { size: 14 })), t(selected ? 'swReconnect' : 'connect')], () => change(preview, true), { disabled: pending }),
+            !item.missing && !selected && h('div', { className: 'dss-hint' }, t('intent')),
             selected && rowBtn([h('span', { key: 'i', className: 'dss-lead' }, h(IconWifiOffOutlineRegular, { size: 14 })), t('disconnect')], () => change(''), { disabled: pending }),
             !item.missing && divider(),
             !item.missing && rowBtn([
@@ -1396,7 +1440,8 @@ window.__ModuleLoader__.load({
           const [sourceTarget, setSourceTarget] = useState(null), [copiedSource, setCopiedSource] = useState(false);
           const sourceLineRef = useRef(null);
           const [overview, setOverview] = useState(null), [changed, setChanged] = useState(0);
-          const pending = useRef(0), credCardRef = useRef(null), autoSampleKey = useRef('');
+          const pending = useRef(0), credCardRef = useRef(null), autoSampleKey = useRef(''), railSampleKey = useRef(''), aliasRef = useRef('');
+          const [railBusy, setRailBusy] = useState(false);
           const [config, setConfig] = useState(null), [filter, setFilter] = useState('');
           const [alias, setAlias] = useState(''), [draft, setDraft] = useState({}), [preview, setPreview] = useState(null);
           const [page, setPage] = useState('config'), [focusAuth, setFocusAuth] = useState(false), [sample, setSample] = useState(null);
@@ -1454,7 +1499,7 @@ window.__ModuleLoader__.load({
           }, [alias, changed, overview?.vault, entry?.missing]);
 
           function choose(name, targetPage = 'config') {
-            setAlias(name); setDraft({}); setPreview(null); setSample(null); autoSampleKey.current = '';
+            setAlias(name); setDraft({}); setPreview(null); setSample(null); autoSampleKey.current = ''; railSampleKey.current = '';
             setSftpState({ path: '', input: '', parent: '', entries: [], truncated: false, loadedFor: '' });
             setPage(targetPage); setFocusAuth(false); setFailure(''); setNotice('');
           }
@@ -1534,6 +1579,28 @@ window.__ModuleLoader__.load({
             stats();
           }, [view, page, alias, connected, busy, entry?.poolState]);
 
+          aliasRef.current = alias;
+          // Quiet background sample for the summary rail: never sets `busy`, so forms stay editable.
+          function quietSample() {
+            const target = alias;
+            if (!target || railBusy) return;
+            setRailBusy(true);
+            manage('metrics', { alias: target, ...(sourceAgentId ? { agentId: sourceAgentId } : {}) })
+              .then(data => {
+                if (aliasRef.current !== target) return;
+                autoSampleKey.current = `${target}:${entry?.poolState}`;
+                setSample({ data, time: new Date().toLocaleTimeString() });
+              }, () => {})
+              .finally(() => setRailBusy(false));
+          }
+          useEffect(() => {
+            if (view !== 'list' || page === 'metrics' || !alias || !connected || busy) return;
+            const key = `${alias}:${entry?.poolState}`;
+            if (railSampleKey.current === key || autoSampleKey.current === key) return;
+            railSampleKey.current = key;
+            quietSample();
+          }, [view, page, alias, connected, busy, entry?.poolState]);
+
           // Auto-list directory when opening Files tab for a connected host.
           useEffect(() => {
             if (view !== 'list' || page !== 'files' || !alias || !connected || busy) return;
@@ -1561,7 +1628,7 @@ window.__ModuleLoader__.load({
               return () => {
                 setOverview(ov);
                 if (action === 'forget') { setChanged(v => v + 1); setNotice(t(result.removed ? 'forgotten' : 'absent') + (connected ? ' · ' + t('clearSession') : '')); }
-                else { setSample(null); autoSampleKey.current = ''; }
+                else { setSample(null); autoSampleKey.current = ''; railSampleKey.current = ''; }
               };
             });
           }
@@ -1862,20 +1929,6 @@ window.__ModuleLoader__.load({
             const hostSessions = entry?.sessions || [];
             const jumpOpen = connModeType === 'jump' || !!String(value('ProxyJump')).trim();
             return h(Fragment, null,
-              alias && hostSessions.length > 0 && h('div', { className: 'live-strip' },
-                h(StateDot, { state: 'done', size: 8 }),
-                h('span', { className: 'grow cut' },
-                  hostSessions.map((s, idx) => {
-                    const label = sessionDisplayName(s, sourceAgentId, t);
-                    const canJump = !!s.sessionId && typeof ctx.uiWorkspace?.openSession === 'function';
-                    return h(Fragment, { key: s.agentId },
-                      idx > 0 && ' · ',
-                      canJump
-                        ? h('button', { type: 'button', className: 'sess-link', title: t('jumpSession'), onClick: () => openSession(s) }, label)
-                        : label);
-                  })),
-                h(Tag, { tone: 'success' }, `${hostSessions.length} ${t('sessionBadge')}`),
-                h(Button, { variant: 'ghost', size: 'sm', onClick: () => setPage('agent') }, t('tabAgent'))),
               h('div', { className: 'desk-card' },
                 h('div', { className: 'card-head' },
                   h(IconEditOutlineRegular, { size: 15 }),
@@ -2044,6 +2097,80 @@ window.__ModuleLoader__.load({
                           onClick: () => void confirmDisconnectSession(s),
                         }, t('disconnect')));
                     }))));
+          }
+
+          function renderRail() {
+            const hostSessions = entry?.sessions || [];
+            const d = sample?.data;
+            const ps = entry?.poolState || 'offline';
+            const bar = (key, raw) => {
+              const pct = parsePct(raw);
+              return h('div', { key, className: 'rail-g', title: raw || '' },
+                h('div', { className: 'rail-g-top' }, h('span', null, t(key)), h('b', null, pct == null ? '—' : Math.round(pct) + '%')),
+                h('div', { className: 'rail-bar' }, h('i', { className: pct >= 85 ? 'high' : pct >= 65 ? 'mid' : '', style: { width: (pct || 0) + '%' } })));
+            };
+            const kv = (k, v, cls = '') => h('div', { className: 'rail-kv-row' },
+              h('dt', null, k), h('dd', { className: cls + ' cut', title: typeof v === 'string' ? v : undefined }, v));
+            const inherit = !entry?.connectionMode || entry.connectionMode === 'inherit';
+            return h('aside', { className: 'desk-rail', 'aria-label': t('railStatus') },
+              h('div', { className: 'desk-card rail-card' },
+                h('div', { className: 'card-head' },
+                  h(IconGaugeOutlineRegular, { size: 14 }),
+                  h('span', { className: 'card-title' }, t('railStatus')),
+                  space,
+                  connected && activePage !== 'metrics' && h(Button, {
+                    variant: 'ghost', size: 'sm', className: 'icon-only', disabled: !!busy || railBusy,
+                    title: t('swRefresh'), 'aria-label': t('swRefresh'),
+                    icon: railBusy ? h(StateDot, { state: 'ongoing', size: 11 }) : h(IconRefreshOutlineRegular, { size: 13 }),
+                    onClick: quietSample,
+                  })),
+                h('div', { className: 'rail-body' },
+                  !connected
+                    ? h('div', { className: 'rail-empty' },
+                      h('small', null, t('railOffline')),
+                      h(Button, {
+                        variant: 'outline', size: 'sm', disabled: !!busy || dirty || preview !== null,
+                        icon: h(IconWifiOutlineRegular, { size: 13 }),
+                        onClick: () => connection('connect', alias),
+                      }, t('connectNow')))
+                    : activePage !== 'metrics' && (d
+                      ? h(Fragment, null,
+                        h('button', { type: 'button', className: 'rail-gauges', title: `${t('metrics')} ↗`, onClick: () => setPage('metrics') },
+                          bar('cpu', d.cpu), bar('memory', d.memory), bar('disk', d.disk)),
+                        h('div', { className: 'rail-meta' },
+                          h('span', null, t('uptime'), h('b', null, d.uptime || '—')),
+                          h('span', null, t('latency'), h('b', null, d.latency || '—'))))
+                      : h('small', { className: 'rail-muted' }, railBusy ? t('busy') : t('help'))),
+                  h('div', { className: 'rail-label' },
+                    h('span', null, t('railSessions')),
+                    h('span', { className: 'rail-count' }, String(hostSessions.length))),
+                  !hostSessions.length
+                    ? h('small', { className: 'rail-muted' }, ps === 'standby' ? t('standbyHint') : t('railNoSession'))
+                    : h('div', { className: 'rail-sessions' },
+                      hostSessions.map(s => {
+                        const label = sessionDisplayName(s, sourceAgentId, t);
+                        const canJump = !!s.sessionId && typeof ctx.uiWorkspace?.openSession === 'function';
+                        return h('button', {
+                          key: s.agentId, type: 'button', className: 'rail-sess', disabled: !canJump,
+                          title: canJump ? `${label} · ${t('jumpSession')}` : label,
+                          onClick: () => openSession(s),
+                        },
+                        h(StateDot, { state: dotState(s.status, null, ''), size: 7 }),
+                        h('span', { className: 'grow cut' }, label),
+                        s.isolated && h(Tag, { tone: 'info' }, t('isolatedTag')),
+                        canJump && h('span', { className: 'rail-ext' }, h(IconRightUpOutlineRegular, { size: 12 })));
+                      })))),
+              activePage !== 'agent' && h('div', { className: 'desk-card rail-card' },
+                h('div', { className: 'card-head' },
+                  h(IconSettingsOutlineRegular, { size: 14 }),
+                  h('span', { className: 'card-title' }, t('railPolicy')),
+                  space,
+                  h(Button, { variant: 'ghost', size: 'sm', disabled: !!busy, onClick: () => setPage('agent') }, t('railEdit'))),
+                h('dl', { className: 'rail-kv' },
+                  kv(t('railAuto'), entry?.autoConnect ? t('railOn') : t('railOff'), entry?.autoConnect ? 'is-ok' : 'is-muted'),
+                  kv(t('connModeLabel'), t(entry?.effectiveConnectionMode === 'isolated' ? 'modeIsolated' : 'modeShared') + (inherit ? ` · ${t('modeInherit')}` : '')),
+                  kv(t('hostNoteLabel'), entry?.note || t('railNone'), entry?.note ? '' : 'is-muted'),
+                  kv(t('defaultCwdLabel'), entry?.defaultCwd || t('railNone'), entry?.defaultCwd ? 'is-mono' : 'is-muted'))));
           }
 
           function renderMetrics() {
@@ -2277,6 +2404,7 @@ window.__ModuleLoader__.load({
           const endpointLabel = entry
             ? [entry.fields?.User, entry.fields?.HostName || alias].filter(Boolean).join('@') + (entry.fields?.Port ? ':' + entry.fields.Port : '')
             : '';
+          const showRail = !!(config && alias && entry && !entry.missing);
 
           return h('section', { className: 'sshDesk sshPage', 'aria-labelledby': 'sshDeskTitle' },
             h('div', { className: 'bar' },
@@ -2360,7 +2488,7 @@ window.__ModuleLoader__.load({
                       ps === 'standby' && h(Tag, { tone: 'info' }, t('stateStandby')));
                     }))),
                 h('div', { className: 'detail-pane' },
-                  h('div', { className: 'desk-col' },
+                  h('div', { className: 'desk-col' + (showRail ? ' wide' : '') },
                     busy === 'connect'
                       ? h('div', { className: 'desk-card' },
                         h('div', { className: 'card-head' },
@@ -2395,6 +2523,8 @@ window.__ModuleLoader__.load({
                               title: t('isolated'), icon: h(IconWifiOutlineRegular, { size: 14 }),
                               onClick: () => connection('connect', alias, undefined, false, connected ? { force: true } : {}),
                             }, connected ? t('swReconnect') : t('test')))),
+                        h('div', { className: 'desk-grid' + (showRail ? ' has-rail' : '') },
+                        h('div', { className: 'desk-main' },
                         config && preview === null && tabItems.length > 0 && h('div', { className: 'tabby-tabs', role: 'tablist', 'aria-label': t('title') },
                           tabItems.map(tab => h('button', {
                             key: tab.value, type: 'button', role: 'tab', id: tab.id,
@@ -2407,7 +2537,8 @@ window.__ModuleLoader__.load({
                         !config
                           ? (!busy && h('div', { className: 'desk-card' }, h('div', { className: 'empty-card' }, t('unavailable'))))
                           : h('div', { id: 'sshDeskPanel-' + activePage, style: { display: 'flex', flexDirection: 'column', gap: 14 }, key: JSON.stringify([alias, activePage, preview !== null]) },
-                            activePage === 'metrics' ? renderMetrics() : activePage === 'files' ? renderFiles() : activePage === 'agent' ? renderAgentTab() : renderGeneral()))))),
+                            activePage === 'metrics' ? renderMetrics() : activePage === 'files' ? renderFiles() : activePage === 'agent' ? renderAgentTab() : renderGeneral())),
+                        showRail && renderRail()))))),
             confirmDialog);
         }
 

@@ -1,5 +1,41 @@
+# 依赖与构建产物（未分发 / 自动生成）
 node_modules/
 dist/
+coverage/
+*.tgz
 *.log
+
+# 永不同步：本地私有 / 敏感信息（凭据、密钥、本机 SSH 与策略配置）
+.env
+.env.*
+dsh-ssh.json
+ssh.json
+ssh_config
+config.local
+*.local.*
+*.pem
+*.key
+*.ppk
+id_rsa*
+id_ed25519*
+known_hosts*
+*.secret*
+*credentials*
+*token*
+*.bak
+
+# 永不同步：本地私有文档 / 调试脚本 / 临时文件
+docs/local/
+docs/*-local.md
+docs/release-sync.md
+*.local.md
+scratch/
+.scratch/
+tmp/
+temp/
+
+# 系统与编辑器文件
 .DS_Store
 Thumbs.db
+.vscode/
+.idea/

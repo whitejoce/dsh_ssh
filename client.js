@@ -746,6 +746,24 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
         });
         const switchOps = snapshot(new Map());
         const metricCache = new Map();
+        let remoteSessionApi = null, uiWorkspaceApi = null, sidebarRightApi = null;
+        if (typeof ctx.inject === 'function') {
+          ctx.inject(['remote', 'remote.session'], sub => {
+            remoteSessionApi = sub.remote?.session || null;
+            sub.effect(() => () => { remoteSessionApi = null; });
+          });
+          ctx.inject(['uiWorkspace'], sub => {
+            uiWorkspaceApi = sub.uiWorkspace || null;
+            sub.effect(() => () => { uiWorkspaceApi = null; });
+          });
+          ctx.inject(['sidebarRight'], sub => {
+            sidebarRightApi = sub.sidebarRight || null;
+            sub.effect(() => () => { sidebarRightApi = null; });
+          });
+        }
+        const getRemoteSession = () => remoteSessionApi || (typeof ctx.get === 'function' ? ctx.get('remote')?.session : null);
+        const getUiWorkspace = () => uiWorkspaceApi || (typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : null);
+        const getSidebarRight = () => sidebarRightApi || (typeof ctx.get === 'function' ? ctx.get('sidebarRight') : null);
 
         function Switcher({ id, t, status }) {
           const root = useRef(null), trigger = useRef(null), panel = useRef(null), list = useRef(null), detail = useRef(null);
@@ -1433,7 +1451,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                   h('div', { className: 'topo-col-label' }, t('topoApp')),
                   visibleSessionNodes.map(s => {
                     const label = s.placeholder ? t('thisDevice') : sessionDisplayName(s, sourceAgentId, t);
-                    const canJump = !s.placeholder && !!s.sessionId && typeof ctx.uiWorkspace?.openSession === 'function';
+                    const canJump = !s.placeholder && !!s.sessionId && typeof getUiWorkspace()?.openSession === 'function';
                     const nodeCls = 'topo-node'
                       + (canJump ? ' clickable' : '')
                       + (s.placeholder ? ' offline' : s.status === 'connected' ? (s.isolated ? ' isolated' : ' active') : s.status === 'error' ? ' error' : '');
@@ -1846,8 +1864,9 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             });
           }
           function openSession(sessObj) {
-            if (!sessObj?.sessionId || typeof ctx.uiWorkspace?.openSession !== 'function') return;
-            void guardDiscard(() => ctx.uiWorkspace.openSession(sessObj.sessionId));
+            const ws = getUiWorkspace();
+            if (!sessObj?.sessionId || typeof ws?.openSession !== 'function') return;
+            void guardDiscard(() => ws.openSession(sessObj.sessionId));
           }
           function copySshCommand() {
             if (!alias || !navigator.clipboard?.writeText) return;
@@ -2019,8 +2038,9 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             if (!cfgFile && !cfgDir) return;
             setFailure('');
             try {
-              if (cfgFile && typeof ctx.remote?.session?.openWorkspacePath === 'function') {
-                const res = await ctx.remote.session.openWorkspacePath({ path: cfgFile, action: 'reveal' });
+              const rs = getRemoteSession();
+              if (cfgFile && typeof rs?.openWorkspacePath === 'function') {
+                const res = await rs.openWorkspacePath({ path: cfgFile, action: 'reveal' });
                 if (res?.ok) return;
               }
               const fm = openApps.find(a => FILE_MANAGER_APPS.has(a));
@@ -2041,8 +2061,9 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             setFailure('');
             try {
               if (appId === '__default__') {
-                if (cfgFile && typeof ctx.remote?.session?.openWorkspacePath === 'function') {
-                  const res = await ctx.remote.session.openWorkspacePath({ path: cfgFile, action: 'open' });
+                const rs = getRemoteSession();
+                if (cfgFile && typeof rs?.openWorkspacePath === 'function') {
+                  const res = await rs.openWorkspacePath({ path: cfgFile, action: 'open' });
                   if (res?.ok) return;
                 }
                 setFailure(t('openFailed'));
@@ -2306,7 +2327,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                     ? h('small', null, entry?.poolState === 'standby' ? t('standbyHint') : t('thisDevice'))
                     : hostSessions.map(s => {
                       const label = sessionDisplayName(s, sourceAgentId, t);
-                      const canJump = !!s.sessionId && typeof ctx.uiWorkspace?.openSession === 'function';
+                      const canJump = !!s.sessionId && typeof getUiWorkspace()?.openSession === 'function';
                       return h('div', { key: s.agentId, className: 'sess-item' },
                         h(StateDot, { state: dotState(s.status, null, ''), size: 8 }),
                         canJump
@@ -2375,7 +2396,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                     : h('div', { className: 'rail-sessions' },
                       hostSessions.map(s => {
                         const label = sessionDisplayName(s, sourceAgentId, t);
-                        const canJump = !!s.sessionId && typeof ctx.uiWorkspace?.openSession === 'function';
+                        const canJump = !!s.sessionId && typeof getUiWorkspace()?.openSession === 'function';
                         return h('button', {
                           key: s.agentId, type: 'button', className: 'rail-sess', disabled: !canJump,
                           title: canJump ? `${label} · ${t('jumpSession')}` : label,
@@ -2586,8 +2607,9 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             const canPick = !!(overview?.canPickDir ?? config?.canPickDir);
             const pathDirty = configPathDraft.trim() !== activePath;
             const editorApps = openApps.filter(a => !FILE_MANAGER_APPS.has(a) && !TERMINAL_APPS.has(a));
-            const canReveal = typeof ctx.remote?.session?.openWorkspacePath === 'function' || openApps.some(a => FILE_MANAGER_APPS.has(a));
-            const canOpenEditor = typeof ctx.remote?.session?.openWorkspacePath === 'function' || editorApps.length > 0;
+            const hasNativeOpen = typeof getRemoteSession()?.openWorkspacePath === 'function';
+            const canReveal = hasNativeOpen || openApps.some(a => FILE_MANAGER_APPS.has(a));
+            const canOpenEditor = hasNativeOpen || editorApps.length > 0;
             const isZh = (ctx.locale?.current?.() || navigator.language || '').toLowerCase().startsWith('zh');
             const editableAliases = new Set(hosts.filter(x => x.editable).map(x => x.alias));
             const editorItems = [
@@ -2597,7 +2619,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                 icon: h('img', { className: 'app-icon-img', src: `open-in-app/icon/${appId}`, alt: '' }),
                 onSelect: () => { void openConfigInEditor(appId); },
               })),
-              ...(typeof ctx.remote?.session?.openWorkspacePath === 'function' ? [{
+              ...(hasNativeOpen ? [{
                 id: '__default__',
                 label: t('openSystemDefault'),
                 icon: h(IconEditOutlineRegular, { size: 13 }),
@@ -2992,9 +3014,10 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
         const sessionMetrics = snapshot(new Map());
 
         function openRightOrDesk(alias, deskId) {
-          if (typeof ctx.sidebarRight?.openTab === 'function') {
+          const sr = getSidebarRight();
+          if (typeof sr?.openTab === 'function') {
             try {
-              ctx.sidebarRight.openTab(SSH_RIGHT_KIND);
+              sr.openTab(SSH_RIGHT_KIND);
               return;
             } catch {}
           }

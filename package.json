@@ -1,0 +1,12 @@
+{
+  "name": "@local/dsh-ssh",
+  "version": "0.3.0",
+  "private": true,
+  "description": "SSH host editor, Linux status and per-session SSH/SFTP tools for DeepSeek Harness",
+  "type": "module",
+  "exports": {".":"./index.js","./client":"./client.js","./locale/*.json":"./locale/*.json","./icon":"./icon.svg"},
+  "files": ["index.js","auth.mjs","vault.mjs","desk.mjs","config.mjs","policy.mjs","engine.mjs","core","client.js","cordis.patch.yml","locale/*.json","icon.svg"],
+  "scripts": {"test":"node --test *.test.mjs","release":"node release.mjs","build:core":"node build-core.mjs"},
+  "dependencies": {"ssh2":"1.17.0"},
+  "dsh": {"bundle":{"patch":"./cordis.patch.yml"},"client":{"platform":"web","immediately":true,"inject":["@deepseek-ai/dsh-client-ui-conversation"]}}
+}

@@ -1,0 +1,257 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { randomUUID } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { installDesk } from './desk.mjs'
+
+function fixture(){
+  const tools={},events={}
+  const ctx={
+    systemPrompt:{context(c){ctx.prompt=c}},
+    sandboxPolicy:{resolve:({session})=>({mode:session.mode})},
+    workingDirectory:{ensure:async()=>tmpdir()},
+    tools:{register(tool,opts){tools[tool.name]={...tool,...opts}}},
+    effect(f){ctx.close=f()},on(k,f){events[k]=f},
+  }
+  return {ctx,events,tools}
+}
+
+test('session ownership, target pinning, per-turn budget, sandbox and teardown',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'ssh-desk-test-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  const file=join(dir,'config')
+  writeFileSync(file,'Host dev\nHost prod\n')
+  const {ctx,events,tools}=fixture()
+  let resets=0,disposals=0
+  function make(){
+    let host=''
+    const status=()=>({host,hosts:host?[{alias:host,status:'connected'}]:[]})
+    return {status,connect(alias){host=alias;return status()},disconnect(){host='';return status()},
+      resetTurnBudget(){resets++},dispose(){disposals++},metrics:async()=>({os:'Linux'}),
+      run:async(name,args,signal,cwd)=>({status:'ok',text:cwd||host})}
+  }
+  const act=installDesk(ctx,make,file)
+  const a={id:'a',session:{mode:'danger-full-access'}},b={id:'b',session:{mode:'danger-full-access'}}
+  const exec=tools.ssh_exec
+  assert.equal(exec.when({agent:a}),false)
+  await assert.rejects(act(a,'connect',{alias:'other'}))
+  await act(a,'connect',{alias:'dev'})
+  assert.equal(exec.when({agent:a}),true)
+  assert.equal(exec.when({agent:b}),false)
+  assert.match(ctx.prompt.text({scope:a}),/dev/)
+  assert.equal(ctx.prompt.text({scope:b}),'')
+  assert.equal((await exec.execute({host:'dev',command:'pwd'},{agent:a})).text,'dev')
+  assert.equal((await tools.ssh_upload.execute({host:'dev',localPath:'a',remotePath:'b'},{agent:a})).text,tmpdir())
+  assert.deepEqual(JSON.parse((await tools.ssh_status.execute({host:'dev',metrics:true},{agent:a})).text),await act(a,'metrics',{}))
+  await assert.rejects(exec.execute({host:'prod'},{agent:a}))
+  a.session.mode='workspace-write'
+  assert.equal(exec.when({agent:a}),false)
+  await assert.rejects(exec.execute({host:'dev'},{agent:a}))
+  a.session.mode='danger-full-access'
+  for(const turn of [1,1,2]) events['agent/pre-step']({agent:a,turn},()=>{})
+  assert.equal(resets,2)
+  await act(a,'disconnect',{})
+  await assert.rejects(exec.execute({host:'dev'},{agent:a}))
+  await act(b,'connect',{alias:'prod'})
+  events['agent/disposed']({agent:b})
+  assert.equal(exec.when({agent:b}),false)
+  await ctx.close()
+  assert.equal(disposals,2)
+})
+
+test('same-alias reconnect cannot redirect an awaiting transfer', async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'ssh-desk-test-'))
+  const file=join(dir,'config')
+  writeFileSync(file,'Host dev\n')
+  const {ctx,tools}=fixture()
+  const gate=Promise.withResolvers()
+  ctx.workingDirectory.ensure=()=>gate.promise
+  const status=()=>({host:'dev',hosts:[{alias:'dev',status:'connected'}]})
+  const act=installDesk(ctx,()=>({status,connect:status,dispose(){},run(){assert.fail('stale upload')}}),file)
+  t.after(async()=>{await ctx.close();rmSync(dir,{recursive:true,force:true})})
+  const agent={id:'transfer',session:{mode:'danger-full-access'}}
+  await act(agent,'connect',{alias:'dev'})
+  const pending=tools.ssh_upload.execute({host:'dev',localPath:'a',remotePath:'b'},{agent})
+  await act(agent,'connect',{alias:'dev'})
+  gate.resolve(tmpdir())
+  await assert.rejects(pending,/target or permission changed/)
+})
+
+test('installed DSH Cordis and Typert Gateway resolve the UI wire call',{skip:!process.env.DSH_INSTALL_DIR},async t=>{
+  const req=createRequire(join(process.env.DSH_INSTALL_DIR,'package.json'))
+  const {Context}=req('@deepseek-ai/cordis')
+  const {TypertGatewayService}=req('@deepseek-ai/dsh-api-gateway')
+  const {default:Desk}=await import('./index.js')
+  const root=new Context()
+  t.after(()=>root.fiber.dispose())
+  const {ctx,tools}=fixture()
+  const lookup={key:'agent',parameter:'agent',wire:'agentId',resolve:id=>({id,session:{}})}
+  const services={...Object.fromEntries(Desk.inject.map(k=>[k,ctx[k]])),remoteAccess:{decide:()=>({kind:'deny'})},typert:{local:{get:()=>undefined,hasSeen:()=>false},lookups:{definitions:()=>[lookup],get:()=>lookup}}}
+  for (const [name,service] of Object.entries(services)) root.provide(name,service)
+  root.plugin(Desk)
+  root.plugin(TypertGatewayService,{})
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(Object.keys(tools).length,6)
+  const peer={principal:{kind:'owner'},signal:new AbortController().signal}
+  const request={peer,namespace:'sshDesk',method:'call',args:{agentId:'test',action:'status',payload:{}}}
+  assert.deepEqual(await root.typertGateway.invoke(request),{host:'',hosts:[],vault:process.platform==='win32'})
+  await assert.rejects(root.typertGateway.invoke({...request,args:{...request.args,action:'not-a-method'}}))
+  await assert.rejects(root.typertGateway.invoke({...request,peer:{...peer,principal:{kind:'guest'}}}))
+  const manage={...request,method:'manage',args:{scope:randomUUID(),action:'status',payload:{}}}
+  assert.deepEqual(await root.typertGateway.invoke(manage),{host:'',hosts:[],vault:process.platform==='win32'})
+  await assert.rejects(root.typertGateway.invoke({...manage,peer:{...peer,principal:{kind:'guest'}}}))
+})
+
+test('management lifetime and authorization are independent of sessions with identical ids',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'ssh-desk-test-'))
+  const file=join(dir,'config')
+  writeFileSync(file,'Host dev\nHost prod\n')
+  const {ctx,tools}=fixture()
+  let disposed=0
+  function make(){
+    let host=''
+    const status=()=>({host,hosts:host?[{alias:host,status:'connected'}]:[]})
+    return {status,connect(alias){host=alias;return status()},dispose(){disposed++},metrics:()=>({os:'Linux'})}
+  }
+  const act=installDesk(ctx,make,file,undefined,30)
+  t.after(async()=>{await ctx.close();rmSync(dir,{recursive:true,force:true})})
+  const scope=randomUUID(),agent={id:scope,session:{mode:'danger-full-access'}}
+  await assert.rejects(act.manage('not-random','status',{}))
+  await act.manage(scope,'connect',{alias:'dev'})
+  assert.equal(tools.ssh_exec.when({agent}),false)
+  assert.equal(ctx.prompt.text({scope:agent}),'')
+  assert.equal((await act.manage(randomUUID(),'status',{})).host,'')
+  assert.equal((await act.manage(scope,'metrics',{})).os,'Linux')
+  await act(agent,'connect',{alias:'prod'})
+  await act.manage(scope,'dispose',{})
+  assert.equal(disposed,1)
+  await act.manage(scope,'connect',{alias:'dev'})
+  await delay(70)
+  assert.equal(disposed,2)
+  assert.equal((await act.manage(scope,'status',{})).host,'')
+  assert.equal((await act(agent,'status',{})).host,'prod')
+})
+
+test('shared connection pool reuses live engines across sessions, standby and management metrics',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'ssh-pool-test-'))
+  const file=join(dir,'config')
+  writeFileSync(file,'Host dev\nHost prod\n')
+  const {ctx,tools}=fixture()
+  ctx.get=name=>name==='sessionTitle'?{get:s=>s?.title?{title:s.title}:undefined}:undefined
+  let created=0, disposed=0, metricCalls=0, lastCustom
+  function make(){
+    created++
+    let host=''
+    const status=()=>({host,hosts:host?[{alias:host,status:'connected',activeChannels:1}]:[]})
+    return {status,connect(alias){host=alias;return status()},disconnect(){host='';return status()},
+      resetTurnBudget(){},dispose(){disposed++;host=''},
+      metrics:async(_,custom)=>{metricCalls++;lastCustom=custom;return {os:'Linux',extras:custom?.map(c=>({key:c.key,label:c.label,value:'ok'}))}},
+      run:async(_,args)=>({status:'ok',text:args.command||host})}
+  }
+  const act=installDesk(ctx,make,file)
+  t.after(async()=>{await ctx.close();rmSync(dir,{recursive:true,force:true})})
+  const scope=randomUUID()
+  const a={id:'sess-a',session:{mode:'danger-full-access',title:'SSH机器连接确认'}}, b={id:'sess-b',session:{mode:'danger-full-access'}}
+
+  // Standby connect survives management panel dispose and is reused by Session A and B.
+  await act.manage(scope,'connect',{alias:'dev',standby:true})
+  assert.equal(created,1)
+  await act.manage(scope,'dispose',{})
+  assert.equal(disposed,0)
+  let ov=await act.manage(randomUUID(),'overview',{})
+  assert.equal(ov.hosts.find(h=>h.alias==='dev').poolState,'standby')
+
+  await act(a,'connect',{alias:'dev'})
+  await act(b,'connect',{alias:'dev'})
+  assert.equal(created,1)
+  ov=await act.manage(randomUUID(),'overview',{})
+  const devRow=ov.hosts.find(h=>h.alias==='dev')
+  assert.equal(devRow.poolState,'active')
+  assert.equal(devRow.sessions.length,2)
+  assert.equal(devRow.sessions.find(s=>s.agentId==='sess-a').title,'SSH机器连接确认')
+
+  // Save custom metrics JSON and sample via management reusing live session connection.
+  await act.manage(randomUUID(),'metricsConfig',{custom:[{key:'gpu',label:'GPU',command:'echo 10%'}]})
+  const m=await act.manage(randomUUID(),'metrics',{alias:'dev',agentId:'sess-a'})
+  assert.equal(metricCalls,1)
+  assert.equal(lastCustom[0].key,'gpu')
+  assert.equal(m.extras[0].key,'gpu')
+
+  // Disconnect single session unbinds only A; socket stays alive for B.
+  ov=await act.manage(randomUUID(),'disconnectSession',{agentId:'sess-a',alias:'dev'})
+  assert.equal(tools.ssh_exec.when({agent:a}),false)
+  assert.equal(tools.ssh_exec.when({agent:b}),true)
+  assert.equal(disposed,0)
+
+  // Disconnect host closes underlying socket and unbinds remaining session B.
+  ov=await act.manage(randomUUID(),'disconnectHost',{alias:'dev'})
+  assert.equal(disposed,1)
+  assert.equal(tools.ssh_exec.when({agent:b}),false)
+  assert.equal(ov.hosts.find(h=>h.alias==='dev').poolState,'offline')
+})
+
+test('DSH sandboxPolicy + ctx.approval governs ssh_exec and autonomous ssh_connect',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'ssh-approval-test-'))
+  const file=join(dir,'config')
+  writeFileSync(file,'Host auto-box\nHost manual-box\n')
+  const {ctx,tools}=fixture()
+  const approvalLog=[]
+  let nextOutcome='allowed-once'
+  ctx.get=name=>name==='approval'?{async request(req){approvalLog.push(req);return nextOutcome}}:undefined
+  let created=0
+  function make(){
+    created++
+    let host=''
+    const status=()=>({host,hosts:host?[{alias:host,status:'connected'}]:[]})
+    return {status,connect(alias){host=alias;return status()},disconnect(){host='';return status()},
+      resetTurnBudget(){},dispose(){host=''},metrics:async()=>({os:'Linux'}),
+      run:async(_,args)=>({status:'ok',text:`ran:${args.command}`})}
+  }
+  const act=installDesk(ctx,make,file)
+  t.after(async()=>{await ctx.close();rmSync(dir,{recursive:true,force:true})})
+  const agent={id:'agent-1',session:{mode:'workspace-write'}}
+
+  // Before enabling autoConnect, ssh_connect is hidden and prompt leaks no hosts.
+  assert.equal(tools.ssh_connect.when({agent}),false)
+  assert.equal(ctx.prompt.text({scope:agent}),'')
+
+  // Enable autoConnect only for auto-box.
+  await act.manage(randomUUID(),'policy',{alias:'auto-box',autoConnect:true})
+  assert.equal(tools.ssh_connect.when({agent}),true)
+  assert.match(ctx.prompt.text({scope:agent}),/auto-box/)
+  assert.doesNotMatch(ctx.prompt.text({scope:agent}),/manual-box/)
+
+  // In workspace-write mode, ssh_connect asks ctx.approval.
+  const connRes=await tools.ssh_connect.execute({host:'auto-box'},{agent,callId:'c1'})
+  assert.match(connRes.text,/Connected to auto-box/)
+  assert.equal(approvalLog.length,1)
+  assert.equal(approvalLog[0].toolName,'ssh_connect')
+  assert.equal(approvalLog[0].callId,'c1')
+
+  // Rejecting manual-box fails fast before prompting the user for approval.
+  await assert.rejects(tools.ssh_connect.execute({host:'manual-box'},{agent}),/not enabled/)
+
+  // ssh_status is read-only and does not trigger approval.
+  const stRes=await tools.ssh_status.execute({host:'auto-box'},{agent})
+  assert.equal(JSON.parse(stRes.text).host,'auto-box')
+  assert.equal(approvalLog.length,1)
+
+  // ssh_exec in workspace-write asks ctx.approval; allow once succeeds, reject blocks.
+  const execRes=await tools.ssh_exec.execute({host:'auto-box',command:'uname -a'},{agent,callId:'c2'})
+  assert.equal(execRes.text,'ran:uname -a')
+  assert.equal(approvalLog.at(-1).toolName,'ssh_exec')
+  nextOutcome='rejected'
+  await assert.rejects(tools.ssh_exec.execute({host:'auto-box',command:'rm -rf /'},{agent}),/not approved/)
+
+  // Switching to danger-full-access skips approval prompt completely.
+  agent.session.mode='danger-full-access'
+  const countBefore=approvalLog.length
+  const fullRes=await tools.ssh_exec.execute({host:'auto-box',command:'ls'},{agent})
+  assert.equal(fullRes.text,'ran:ls')
+  assert.equal(approvalLog.length,countBefore)
+  assert.equal(created,1)
+})

@@ -1,0 +1,1717 @@
+window.__ModuleLoader__.load({
+  id: '@local/dsh-ssh',
+  factory(require) {
+    const {
+      createElement: h, Fragment, useState, useRef, useLayoutEffect, useEffect, useCallback, useSyncExternalStore,
+    } = require('react');
+    const { createPortal } = require('react-dom');
+    const ui = require('@deepseek-ai/dsh-client-ui-primitives');
+    const {
+      Button, Input, Checkbox, Switch, StateDot, Tag, MenuSurface, SegmentedTabs, Modal, useDismissOnOutsidePointer,
+      IconSearchOutlineRegular, IconEyeOutlineRegular, IconEyeOffOutlineRegular,
+      IconChevronDownOutlineRegular, IconChevronRightOutlineRegular, IconChevronLeftOutlineRegular,
+      IconCheckOutlineRegular, IconCloseOutlineRegular, IconPlusOutlineRegular, IconRefreshOutlineRegular,
+      IconEditOutlineRegular, IconShieldOutlineRegular, IconGaugeOutlineRegular, IconRightUpOutlineRegular,
+      IconTrashOutlineRegular, IconSettingsOutlineRegular, IconLinkOutlineRegular, IconCopyOutlineRegular,
+      IconCodeOutlineRegular,
+    } = ui;
+    const svgIcon = path => ({ size = 16 }) => h('svg', {
+      width: size, height: size, viewBox: '0 0 24 24', fill: 'none',
+      stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
+    }, h('path', { d: path }));
+    // Fallback for icons introduced after DSH 0.2.2-rc.5.
+    const IconTerminalOutlineRegular = ui.IconTerminalOutlineRegular || svgIcon('M4 4h16q2 0 2 2v12q0 2-2 2H4q-2 0-2-2V6q0-2 2-2M6 9l3 3-3 3m6 0h5');
+    const IconWindowOutlineRegular = ui.IconWindowOutlineRegular || svgIcon('M3 4h18v12H3zM12 16v4m-5 0h10');
+    const IconWifiOutlineRegular = ui.IconWifiOutlineRegular || IconLinkOutlineRegular;
+    const IconWifiOffOutlineRegular = ui.IconWifiOffOutlineRegular || IconCloseOutlineRegular;
+
+    const fields = ['Host', 'HostName', 'Port', 'User', 'IdentityFile', 'ProxyJump'];
+    const hints = ['dev', 'dev.example.org', '22', 'ubuntu', '~/.ssh/id_ed25519', 'bastion'];
+    const messages = {
+      title: ['SSH 主机', 'SSH hosts'], close: ['关闭', 'Close'], add: ['新建主机', 'New host'], search: ['搜索别名、地址或用户', 'Find host or user'],
+      reload: ['重新加载', 'Reload'], empty: ['未找到主机', 'No matching hosts'], config: ['配置', 'Config'], source: ['主文件原文', 'Main file'], metrics: ['机器状态', 'System'],
+      connect: ['连接并授权', 'Connect & authorize'], disconnect: ['断开', 'Disconnect'], select: ['设为目标', 'Select target'], current: ['当前目标', 'Current target'],
+      connected: ['已连接', 'Connected'], disconnected: ['未连接', 'Disconnected'], connecting: ['连接中', 'Connecting'], error: ['连接失败', 'Connection failed'],
+      Host: ['别名', 'Alias'], HostName: ['主机地址', 'Address'], Port: ['端口', 'Port'], User: ['用户名', 'User'], IdentityFile: ['密钥路径', 'Key path'], ProxyJump: ['跳板机', 'Jump host'],
+      readonly: ['此条目只读。请在来源文件中编辑。', 'Read only. Edit this entry in its source file.'],
+      preview: ['预览更改', 'Review changes'], save: ['确认保存', 'Save changes'], back: ['返回编辑', 'Back to edit'], undo: ['撤销修改', 'Reset'],
+      discard: ['放弃尚未保存的修改？', 'Discard unsaved changes?'], discardTitle: ['放弃未保存修改', 'Discard changes'],
+      saved: ['已保存。新配置在下次连接时生效。', 'Saved. Changes apply on the next connection.'],
+      unchanged: ['没有内容变动', 'No changes'], busy: ['处理中…', 'Working…'], review: ['核对将写入的内容', 'Review changes before saving'],
+      channels: ['活跃通道', 'Active channels'], sample: ['获取状态', 'Read stats'], help: ['基于当前活跃 SSH 连接按需采集基础指标。', 'Collect core Linux metrics over the live SSH connection.'],
+      offline: ['请先连接此主机，再查看机器状态。', 'Connect to this host to view system metrics.'], os: ['操作系统', 'System'], uptime: ['运行时间', 'Uptime'], load: ['系统负载', 'Load'],
+      cpu: ['CPU', 'CPU'], memory: ['内存', 'Memory'], disk: ['磁盘', 'Disk'], latency: ['延迟', 'Latency'], intent: ['连接后，本会话的助手将按 DSH 权限模式执行远程命令或发起审批。', 'Connecting allows this session’s agent to use SSH under DSH permission and approval rules.'],
+      switch: ['切换成功后将关闭原连接，中断活跃通道。继续？', 'Switching will interrupt active channels on the previous host. Continue?'],
+      interruptTitle: ['中断活跃通道', 'Interrupt active channels'],
+      statusError: ['暂时无法确认连接状态', 'Connection status unavailable'],
+      auth: ['认证', 'Authentication'], test: ['连接主机', 'Connect'], isolated: ['连接池中的热连接可供会话复用；管理页连接本身不会自动授权给对话 Agent。', 'Pooled connections can be reused by sessions; connecting here does not auto-authorize any chat agent.'],
+      verified: ['登录成功', 'Login successful'], stored: ['此别名已有 Windows 凭据', 'Windows credential stored for this alias'], replace: ['更换密码', 'Replace password'],
+      binding: ['仅在登录地址、用户名、端口和主机指纹匹配时使用已保存的密码。', 'A saved password is used only if the endpoint, user, port and host fingerprint match.'],
+      confirmForget: ['删除此别名在 Windows 凭据管理器中保存的密码？', 'Delete this alias’s saved Windows credential?'],
+      verifySave: ['验证并保存', 'Verify and save'], savedLogin: ['已验证登录并保存密码', 'Password verified and saved'],
+      needSave: ['请先保存连接配置。', 'Save connection settings first.'], backChat: ['返回会话', 'Back to chat'],
+      unavailable: ['无法读取 SSH 配置', 'Cannot read SSH configuration'], updated: ['采集于', 'Sampled at'],
+      password: ['登录密码', 'Password'], passphrase: ['私钥口令', 'Key passphrase'], keyboard: ['交互式验证', 'Keyboard-interactive verification'],
+      show: ['显示', 'Show'], hide: ['隐藏', 'Hide'], next: ['继续', 'Continue'], skip: ['跳过此密钥', 'Skip this key'],
+      cancel: ['取消连接', 'Cancel connection'], cancelAction: ['取消', 'Cancel'], confirmAction: ['确认', 'Confirm'], cancelled: ['已取消连接', 'Connection cancelled'],
+      remember: ['在当前会话中记住', 'Remember for this session'], persist: ['保存密码到 Windows 凭据管理器', 'Save password in Windows Credential Manager'],
+      forget: ['忘记已保存的密码', 'Forget saved password'], forgotten: ['已移除保存的密码', 'Saved password removed'], absent: ['未找到保存的密码', 'No saved password found'],
+      verify: ['首次连接，核对主机指纹', 'Verify the new host key'], trust: ['信任并继续', 'Trust and continue'],
+      compare: ['请通过可信渠道核对 SHA256 指纹。确认后会将主机密钥写入本机的 known_hosts，用于校验后续连接。', 'Verify the SHA256 fingerprint with a trusted source. Trusting this key saves it to known_hosts for future connections.'],
+      expired: ['验证已超时，请重新连接。', 'Verification expired. Please reconnect.'],
+      committing: ['正在验证，成功后将保存密码…', 'Verifying before saving your password…'],
+      vaultError: ['无法读取 Windows 凭据，请手动输入。', 'Cannot read Windows credentials. Enter your password manually.'],
+      clearSession: ['断开连接后会清除会话缓存。', 'Disconnect to clear the session cache.'],
+      retry: ['验证未通过，请重试。', 'Authentication failed. Try again.'], authError: ['验证失败，请重新连接。', 'Verification failed. Reconnect to try again.'],
+      insecure: ['请通过 HTTPS 或本机回环地址打开 DSH 后再输入凭据。', 'Open DSH over HTTPS or a loopback address to enter credentials.'],
+      waiting: ['等待验证', 'Awaiting auth'],
+      swAuthBusy: ['请先完成或取消当前认证', 'Complete or cancel the active login first'],
+      settings: ['主机设置', 'Host settings'], connConfig: ['连接配置', 'Connection'],
+      unsaved: ['有未保存修改', 'Unsaved'], readonlyTag: ['只读', 'Read-only'],
+      connectNow: ['立即连接主机', 'Connect now'], linesCount: ['行', 'lines'], hostList: ['主机列表', 'Hosts'],
+      viewOverview: ['概览', 'Overview'], viewList: ['列表', 'List'], viewSource: ['配置文件', 'Config file'],
+      copyAll: ['复制原文', 'Copy'], copied: ['已复制', 'Copied'],
+      locateSource: ['在配置文件中查看定位', 'Locate in config file'],
+      locatedAt: ['已定位', 'Located'], backList: ['返回主机', 'Back to host'],
+      topoApp: ['此应用 · 会话', 'Sessions'], topoHub: ['SSH 连接池', 'SSH Pool'], topoHosts: ['SSH 主机', 'SSH Hosts'],
+      thisDevice: ['此设备（无活跃 SSH 会话）', 'This device (no active SSH session)'],
+      stateActive: ['使用中', 'Active'], stateStandby: ['备用', 'Standby'], stateOffline: ['离线', 'Offline'],
+      sessionBadge: ['会话', 'sessions'], currentSession: ['当前会话', 'Current session'],
+      hostCount: ['台机器', 'hosts'], activeSessionsTitle: ['活跃会话与连接复用', 'Active sessions & pool'],
+      disconnectHost: ['断开主机连接', 'Disconnect host'],
+      disconnectHostConfirm: ['断开此主机的底层 SSH 连接？这会解绑该主机上的所有会话并中断活跃通道。', 'Close the SSH connection for this host? All bound sessions and active channels will be interrupted.'],
+      disconnectSessionConfirm: ['断开此会话的 SSH 连接？该会话将切回本地模式。', 'Disconnect SSH for this session? The session will return to local mode.'],
+      standbyHint: ['当前位于连接池备用状态，切换会话即可秒连复用。', 'Warm in the shared pool — sessions can reuse this connection instantly.'],
+      autoConnectTitle: ['允许 Agent 自主连接', 'Allow autonomous agent connect'],
+      autoConnectDesc: ['开启后，Agent 可通过 ssh_connect 按需接入或复用此主机；具体指令执行仍受 DSH 权限模式（仅查看/工作区/完全权限）与审批卡片管控。', 'Lets the agent connect or reuse this host via ssh_connect; execution remains governed by DSH sandbox and approval rules.'],
+      autoTag: ['Agent 自动', 'Agent auto'],
+      customMetricsTitle: ['自定义采集指标 (JSON)', 'Custom metrics (JSON)'],
+      customMetricsHint: ['可选预留：以 JSON 数组定义额外只读命令，例如 [{"key":"gpu","label":"GPU","command":"nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader"}]', 'Optional JSON array of extra read-only commands, e.g. [{"key":"gpu","label":"GPU","command":"..."}]'],
+      saveJson: ['保存配置', 'Save JSON'], jsonSaved: ['自定义指标配置已保存', 'Custom metrics saved'],
+      invalidJson: ['JSON 格式无效，需要包含 key / label / command 的对象数组', 'Invalid JSON: expected an array of { key, label, command } objects'],
+      findHost: ['查找机器', 'Find host'],
+    };
+
+    const css = `
+.sshDesk{--edge:var(--dsw-alias-border-l2,var(--dsw-alias-border-l3));--sub:var(--dsw-alias-label-secondary);--accent:var(--dsw-alias-link);--hover:var(--dsw-alias-interactive-bg-hover);--ok:var(--dsw-alias-state-success-primary);--warn:var(--dsw-alias-state-warning-primary,#d97706);--bad:var(--dsw-alias-state-error-primary);font:inherit;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-primary)}
+.sshDesk *{box-sizing:border-box;min-width:0}
+.sshDesk.sshPage{display:grid;grid-template-rows:auto minmax(0,1fr);width:100%;height:100%;min-height:0;flex:1;overflow:hidden;container-type:inline-size}
+.sshDesk.sshDock{box-sizing:border-box;flex:none;width:calc(100% - var(--dsh-composer-side-clearance,16px)*2 - var(--dsh-composer-dock-inset,8px)*2);max-width:calc(var(--dsh-composer-card-max-width,760px) - var(--dsh-composer-dock-inset,8px)*2);max-height:46dvh;overflow:auto;padding:12px 16px;margin:0 auto 2px;background:var(--dsw-specific-menu,var(--dsw-alias-bg-layer-1));backdrop-filter:var(--dsw-menu-backdrop-filter,none);border:0.5px solid var(--dsw-alias-border-l1,var(--edge));border-radius:var(--dsw-radius-lg,14px);box-shadow:var(--dsw-elevation-panel,0 4px 18px rgba(0,0,0,.22));--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2);--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2)}
+.sshDesk .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.sshDesk .grow{flex:1}.sshDesk .cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sshDesk .bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:10px 16px;border-bottom:0.5px solid var(--edge);background:var(--dsw-alias-bg-base,transparent)}.sshDesk strong{font-size:14px;font-weight:600}
+.sshDesk .bar-left{display:flex;align-items:center;gap:8px;justify-self:start}
+.sshDesk .bar-center{display:flex;align-items:center;justify-self:center}
+.sshDesk .bar-right{display:flex;align-items:center;gap:4px;justify-self:end}
+.sshDesk .mode-tabs{width:156px}
+.sshDesk .cols{display:grid;grid-template-columns:276px minmax(0,1fr);min-height:0}
+.sshDesk .hosts{display:flex;flex-direction:column;gap:8px;padding:12px 10px 10px;border-right:0.5px solid var(--edge);background:color-mix(in srgb,var(--hover) 30%,transparent);min-height:0}
+.sshDesk .hosts-head{display:flex;align-items:center;gap:6px;padding:0 2px}.sshDesk .hosts-title{font-size:12px;font-weight:600;color:var(--sub);letter-spacing:.02em}
+.sshDesk .scroll{overflow:auto;overscroll-behavior:contain;min-height:0;padding:2px}
+.sshDesk .host-btn{display:flex;align-items:center;width:100%;justify-content:flex-start;text-align:left;padding:8px 9px;gap:9px;margin-bottom:2px;border:0;border-radius:var(--dsw-radius-md,8px);background:transparent;color:inherit;font:inherit;cursor:pointer;transition:background 80ms ease}
+.sshDesk .host-btn:hover:not(:disabled){background:var(--hover)}.sshDesk .host-btn[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 13%,transparent);color:var(--accent)}
+.sshDesk .host-btn .host-sub{display:block;font:11.5px/1.35 ui-monospace,monospace;color:var(--sub);margin-top:1px}
+.sshDesk .host-btn:focus-visible{outline:2px solid var(--dsw-focus-ring-color,var(--accent));outline-offset:-2px}
+.sshDesk .host-btn:disabled{opacity:.48;cursor:default}
+.sshDesk .lead{width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.sshDesk small,.sshDesk .note{display:block;color:var(--sub);font-size:12px;overflow-wrap:anywhere}
+.sshDesk .fail{color:var(--bad);overflow-wrap:anywhere;max-height:80px;overflow:auto;font-size:12px}
+.sshDesk .detail-pane{overflow-y:auto;overscroll-behavior:contain;min-height:0;padding:24px clamp(20px,4cqw,40px) 40px}
+.sshDesk .desk-col{width:100%;max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.sshDesk .hero-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.sshDesk .hero-title{font-size:20px;line-height:28px;font-weight:600;margin:0;color:var(--dsw-alias-label-primary)}
+.sshDesk .hero-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;font:12px/1.5 ui-monospace,monospace;color:var(--sub)}
+.sshDesk .hero-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:2px}
+.sshDesk .desk-tabs{max-width:260px}
+.sshDesk .source-link{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border:0;border-radius:6px;background:transparent;color:var(--sub);font:12px/1.4 ui-monospace,monospace;cursor:pointer;transition:background 80ms ease,color 80ms ease}
+.sshDesk .source-link:hover{background:var(--hover);color:var(--accent)}
+.sshDesk .code-view{max-height:calc(100dvh - 190px);overflow:auto;padding:8px 0;font:12px/1.65 ui-monospace,monospace;tab-size:4}
+.sshDesk .code-line{display:grid;grid-template-columns:46px minmax(0,1fr);padding:0 16px 0 0;border-left:2px solid transparent}
+.sshDesk .code-line.hl{background:color-mix(in srgb,var(--accent) 11%,transparent);border-left-color:var(--accent)}
+.sshDesk .code-ln{padding:0 12px 0 10px;text-align:right;color:var(--sub);opacity:.55;user-select:none;font-variant-numeric:tabular-nums}
+.sshDesk .code-txt{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--dsw-alias-label-primary)}
+.sshDesk .banner{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:var(--dsw-radius-md,8px);font-size:12px;border:0.5px solid var(--edge);background:var(--dsw-alias-bg-layer-1)}
+.sshDesk .banner.is-err{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 35%,transparent);background:color-mix(in srgb,var(--bad) 8%,transparent)}
+.sshDesk .banner.is-ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 35%,transparent);background:color-mix(in srgb,var(--ok) 8%,transparent)}
+.sshDesk .desk-card{border:0.5px solid var(--edge);border-radius:var(--dsw-radius-lg,12px);background:var(--dsw-alias-bg-layer-1);overflow:hidden}
+.sshDesk .desk-card.highlight{border-color:color-mix(in srgb,var(--accent) 55%,var(--edge))}
+.sshDesk .card-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 16px;border-bottom:0.5px solid var(--edge)}
+.sshDesk .card-title{font-size:13.5px;font-weight:600;color:var(--dsw-alias-label-primary)}
+.sshDesk .card-body{padding:16px;display:flex;flex-direction:column;gap:14px}
+.sshDesk .card-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 16px;border-top:0.5px solid var(--edge);background:color-mix(in srgb,var(--hover) 24%,transparent)}
+.sshDesk .grid-primary{display:grid;grid-template-columns:1fr 1.25fr 92px;gap:12px}
+.sshDesk .grid-secondary{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.sshDesk .field{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--sub)}
+.sshDesk .field-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.sshDesk .field-code{opacity:.7;font:11px/16px ui-monospace,monospace}
+.sshDesk .full-input{width:100%}.sshDesk .full-input input[readonly]{color:var(--sub)}
+.sshDesk .cred-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.sshDesk .cred-row .secret-box{flex:1 1 240px}
+.sshDesk .policy-row{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.sshDesk .sess-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-2);border:0.5px solid var(--edge)}
+.sshDesk .sess-id{font:12px/1.4 ui-monospace,monospace;color:var(--dsw-alias-label-primary)}
+.sshDesk pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.7 ui-monospace,monospace;margin:0;tab-size:4}
+.sshDesk .diff-box{padding:12px 14px;border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-2);border:0.5px solid var(--edge);max-height:420px;overflow:auto}
+.sshDesk .plus{color:var(--ok)}.sshDesk .minus{color:var(--bad)}
+.sshDesk .metrics-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sshDesk .stat-tile{padding:10px 12px;border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-2);border:0.5px solid var(--edge)}
+.sshDesk .stat-label{font-size:11px;color:var(--sub)}.sshDesk .stat-val{font-size:14px;font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums}
+.sshDesk .gauge-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sshDesk .gauge-card{padding:12px 14px;border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-2);border:0.5px solid var(--edge);display:flex;flex-direction:column;gap:8px}
+.sshDesk .gauge-top{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+.sshDesk .gauge-pct{font-size:20px;line-height:24px;font-weight:600;font-variant-numeric:tabular-nums}
+.sshDesk .gauge-bar{height:5px;border-radius:999px;background:var(--edge);overflow:hidden}
+.sshDesk .gauge-bar i{display:block;height:100%;border-radius:999px;background:var(--ok);transition:width 200ms ease}
+.sshDesk .gauge-bar i.mid{background:var(--warn)}.sshDesk .gauge-bar i.high{background:var(--bad)}
+.sshDesk .extra-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.sshDesk .json-area{width:100%;min-height:84px;resize:vertical;padding:8px 10px;border:0.5px solid var(--edge);border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:12px/1.5 ui-monospace,monospace}
+.sshDesk .json-area:focus{outline:none;border-color:var(--accent)}
+.sshDesk .empty-card{padding:28px 16px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;color:var(--sub)}
+.sshDesk .auth{display:grid;gap:10px;max-width:560px;overflow-wrap:anywhere}.sshDesk.sshDock .auth,.sshDesk .desk-card .auth{max-width:none;width:100%;gap:9px}
+.sshDesk .auth-head{display:flex;align-items:center;gap:8px;min-height:26px}.sshDesk .target-tag{font-family:ui-monospace,monospace;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sshDesk .auth-prompt{font-size:12px;color:var(--sub);white-space:pre-wrap}
+.sshDesk .auth pre{padding:10px 12px;margin:2px 0;background:var(--dsw-alias-bg-layer-2);border:0.5px solid var(--edge);border-radius:var(--dsw-radius-md,8px)}
+.sshDesk .secret-box{display:flex;align-items:center;gap:4px;height:32px;padding:0 4px 0 10px;border:0.5px solid var(--dsw-alias-border-l4,var(--edge));border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-1);transition:border-color 120ms ease}
+.sshDesk .secret-box:focus-within{border-color:var(--dsw-alias-state-business-primary,var(--accent))}
+.sshDesk .secret-box input{flex:1;min-width:0;border:0;outline:none;background:transparent;font:inherit;font-size:13px;color:var(--dsw-alias-label-primary)}
+.sshDesk .secret-box input::placeholder{color:var(--dsw-alias-label-tertiary)}
+.sshDesk .auth-opts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px}
+.sshDesk .auth-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:2px}
+.sshDesk .icon-only{padding:0!important;width:28px;min-width:28px}
+.sshDesk .dot-standby{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
+/* Topology Overview Map (Reference A + B fusion) */
+.sshDesk .overview-wrap{display:flex;flex-direction:column;min-height:0;height:100%;overflow:hidden}
+.sshDesk .overview-bar{width:100%;max-width:980px;margin:0 auto 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:0 8px}
+.sshDesk .overview-search{width:220px!important}
+.sshDesk .overview-stat{font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums}
+.sshDesk .topo-scroll{flex:1 1 auto;min-height:0;overflow:auto;padding:18px 20px 28px;background-image:radial-gradient(color-mix(in srgb,var(--sub) 18%,transparent) 1px,transparent 1px);background-size:20px 20px}
+.sshDesk .topo-stage{position:relative;width:100%;max-width:980px;min-height:320px;margin:0 auto;display:grid;grid-template-columns:minmax(190px,250px) 120px minmax(260px,360px);justify-content:space-between;align-items:center;gap:16px;padding:10px 8px}
+.sshDesk .topo-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.sshDesk .topo-edge{fill:none;stroke-linecap:round;transition:stroke-opacity 150ms ease,stroke-width 150ms ease}
+.sshDesk .topo-edge.active{stroke:var(--ok);stroke-width:2}
+.sshDesk .topo-edge.standby{stroke:var(--sub);stroke-width:1.5;stroke-opacity:.65}
+.sshDesk .topo-edge.offline{stroke:var(--edge);stroke-width:1.1;stroke-dasharray:4 4;stroke-opacity:.55}
+.sshDesk .topo-edge.error{stroke:var(--bad);stroke-width:1.6;stroke-dasharray:4 3}
+.sshDesk .topo-edge.connecting{stroke:var(--warn);stroke-width:1.8;stroke-dasharray:5 3}
+.sshDesk .topo-edge.dim{stroke-opacity:.14}
+.sshDesk .topo-edge.lit{stroke-width:2.5;stroke-opacity:1}
+.sshDesk .topo-col{position:relative;z-index:1;display:flex;flex-direction:column;gap:9px}
+.sshDesk .topo-col-label{font-size:11.5px;color:var(--sub);opacity:.78;font-weight:500;padding-left:4px;margin-bottom:2px}
+.sshDesk .topo-hub-col{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+.sshDesk .topo-hub{width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--edge);box-shadow:0 4px 20px color-mix(in srgb,var(--dsw-alias-bg-mask-1,rgba(0,0,0,.35)) 40%,transparent);color:var(--dsw-alias-label-primary)}
+.sshDesk .topo-hub.live{border-color:color-mix(in srgb,var(--ok) 55%,var(--edge));color:var(--ok)}
+.sshDesk .topo-node{display:flex;align-items:center;gap:9px;padding:9px 12px;border-radius:12px;border:0.5px solid var(--edge);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);transition:border-color 120ms ease,background 120ms ease,opacity 120ms ease}
+.sshDesk .topo-node.offline{opacity:.68}.sshDesk .topo-node.offline:hover{opacity:1}
+.sshDesk .topo-node.clickable{cursor:pointer}.sshDesk .topo-node.clickable:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--edge));background:var(--dsw-alias-bg-layer-2)}
+.sshDesk .topo-node.active{border-color:color-mix(in srgb,var(--ok) 48%,var(--edge))}
+.sshDesk .topo-node.standby{border-color:color-mix(in srgb,var(--accent) 38%,var(--edge))}
+.sshDesk .topo-node.error{border-color:color-mix(in srgb,var(--bad) 48%,var(--edge))}
+.sshDesk .topo-node-sub{display:block;font:11.5px/1.35 ui-monospace,monospace;color:var(--sub)}
+.sshDesk .topo-legend{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:9px 20px;border-top:0.5px solid var(--edge);font-size:12px;color:var(--sub);background:var(--dsw-alias-bg-base,transparent)}
+.sshDesk .legend-item{display:inline-flex;align-items:center;gap:6px}
+.sshDesk .legend-line{display:inline-block;width:16px;height:0;border-top:2px solid var(--edge)}
+.sshDesk .legend-line.active{border-top-color:var(--ok)}
+.sshDesk .legend-line.standby{border-top-color:var(--sub)}
+.sshDesk .legend-line.offline{border-top-style:dashed;border-top-color:var(--sub);opacity:.6}
+@container(max-width:740px){.sshDesk .cols{grid-template-columns:100%;grid-template-rows:auto minmax(0,1fr)}.sshDesk .hosts{padding:8px;border-right:none;border-bottom:0.5px solid var(--edge);gap:6px}.sshDesk .hosts .scroll{display:flex;gap:6px}.sshDesk .host-btn{width:auto;max-width:160px;flex:none;padding:5px 8px}.sshDesk .host-btn .host-sub{display:none}.sshDesk .detail-pane{padding:14px}.sshDesk .grid-primary,.sshDesk .grid-secondary,.sshDesk .metrics-summary,.sshDesk .gauge-grid{grid-template-columns:1fr}.sshDesk .field-code{display:none}.sshDesk .bar{display:flex;flex-wrap:wrap;justify-content:space-between;padding:8px 10px}.sshDesk .topo-stage{grid-template-columns:1fr;gap:20px}.sshDesk .topo-svg{display:none}}
+/* Composer Switcher */
+.dss-trigger-wrap{display:inline-flex;min-width:0}
+.dss-trigger{display:inline-flex;align-items:center;gap:5px;min-width:0;max-width:160px;height:28px;padding:0 6px 0 8px;border:0;border-radius:var(--dsw-radius-sm,6px);outline:none;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;line-height:20px;font-weight:500;cursor:pointer;transition:background 80ms ease,color 80ms ease}
+.dss-trigger.active{color:var(--dsw-alias-label-primary)}
+@media(hover:hover){.dss-trigger:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}}
+.dss-trigger:focus-visible{box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary))}
+.dss-trigger .cut{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dss-trigger .chev{display:inline-flex;flex:none;color:var(--dsw-alias-label-caption,var(--dsw-alias-label-secondary));transition:transform 120ms ease}
+.dss-trigger[aria-expanded=true] .chev{transform:rotate(180deg)}
+.dss-portal{--ds-sep:var(--dsw-alias-border-l1,var(--dsw-alias-border-l3));--ds-muted:var(--dsw-alias-label-secondary);--ds-hover:var(--dsw-alias-interactive-bg-hover);--ds-accent:var(--dsw-alias-link);--ds-warn:var(--dsw-alias-state-error-primary);position:fixed;inset:auto;z-index:1100;font:inherit;font-size:13px;line-height:1.45;color:var(--dsw-alias-label-primary)}
+.dss-portal *{box-sizing:border-box;min-width:0}
+.dss-pane{max-height:var(--ds-height);border:0;box-shadow:var(--dsw-elevation-prominent,0 8px 28px rgba(0,0,0,.35));--dsw-elevation-stroke-color:var(--dsw-alias-border-l1);--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2);--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2);overflow-wrap:anywhere}
+.dss-pane:not(.dss-main){overflow-y:auto;overscroll-behavior:contain;padding:6px}
+.dss-main{display:flex;flex-direction:column;overflow:hidden}
+.dss-head{flex:none;padding:6px 6px 4px;border-bottom:0.5px solid var(--ds-sep);display:flex;flex-direction:column;gap:4px}
+.dss-search{width:100%!important;height:30px!important}.dss-search input{font-size:12px!important}
+.dss-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 6px}
+.dss-foot{flex:none;padding:4px 6px 6px;border-top:0.5px solid var(--ds-sep)}
+.dss-detail{position:absolute;width:284px}
+.dss-row{display:flex;align-items:center;gap:8px;width:100%;min-height:32px;padding:5px 8px;border:0;border-radius:var(--dsw-radius-sm,7px);background:transparent;color:inherit;font:inherit;text-align:start;white-space:nowrap;cursor:pointer;transition:background 80ms ease,color 80ms ease}
+.dss-row:hover:enabled{background:var(--ds-hover)}.dss-row:disabled{opacity:.45;cursor:default}.dss-row:focus-visible{outline:2px solid var(--dsw-focus-ring-color,var(--ds-accent));outline-offset:-2px}
+.dss-pair{display:flex;align-items:center;border-radius:var(--dsw-radius-sm,7px);padding-right:3px;transition:background 80ms ease}
+.dss-pair:hover,.dss-pair.picked,.dss-pair:focus-within{background:var(--ds-hover)}
+.dss-pair.auth-active{background:color-mix(in srgb,var(--ds-accent) 13%,transparent);color:var(--ds-accent)}
+.dss-pair.auth-active .dss-host-main:disabled{opacity:1;color:inherit}
+.dss-pair>.dss-host-main{flex:1;background:transparent!important;padding:5px 6px 5px 8px}
+.dss-pair>.dss-arrow{display:inline-flex;align-items:center;justify-content:center;flex:none;width:24px;height:24px;padding:0;border:0;border-radius:5px;background:transparent;color:var(--ds-muted);cursor:pointer;opacity:.45;transition:opacity 80ms ease,color 80ms ease}
+.dss-pair:hover>.dss-arrow,.dss-pair.picked>.dss-arrow,.dss-pair>.dss-arrow:focus-visible{opacity:1;color:var(--dsw-alias-label-primary)}
+.dss-pair>.dss-arrow:focus-visible{outline:2px solid var(--dsw-focus-ring-color,var(--ds-accent));outline-offset:-2px}
+.dss-lead{width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;flex:none;color:var(--ds-muted)}
+.dss-cut{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dss-check{display:inline-flex;flex:none;color:var(--ds-accent)}
+.dss-ext{display:inline-flex;flex:none;margin-left:auto;color:var(--ds-muted)}
+.dss-split{border-top:0.5px solid var(--ds-sep);margin:4px 2px}
+.dss-info{padding:6px 8px;color:var(--ds-muted);font-size:12px;display:flex;flex-direction:column;gap:4px}
+.dss-line{display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}.dss-line strong{color:var(--dsw-alias-label-primary);font-size:14px;font-weight:600}
+.dss-addr{display:block;font:12px/1.4 ui-monospace,monospace;color:var(--ds-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dss-error{color:var(--ds-warn);font-size:12px}
+.dss-meter{flex:1;height:4px;background:var(--ds-sep);border-radius:9px;overflow:hidden}.dss-meter i{display:block;height:100%;background:var(--ds-accent)}
+.dss-percent{width:4ch;text-align:right}
+.dss-mini-btn{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:0;border-radius:5px;background:transparent;color:var(--ds-muted);cursor:pointer;flex:none}
+.dss-mini-btn:hover:enabled{background:var(--ds-hover);color:var(--dsw-alias-label-primary)}.dss-mini-btn:disabled{opacity:.4;cursor:default}
+.dss-modal-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;width:100%}
+`;
+
+    function secureOrigin() {
+      const { hostname, protocol } = window.location;
+      return window.isSecureContext === true || (protocol === 'http:' && /^(?:localhost|127(?:\.\d{1,3}){3}|\[::1\])$/i.test(hostname));
+    }
+
+    function useConfirm(t) {
+      const [request, setRequest] = useState(null);
+      const pending = useRef(null);
+      const finish = useCallback(result => {
+        const resolve = pending.current;
+        pending.current = null;
+        setRequest(null);
+        resolve?.(result);
+      }, []);
+      useEffect(() => () => { pending.current?.(false); pending.current = null; }, []);
+      const confirm = useCallback(spec => new Promise(resolve => {
+        pending.current?.(false);
+        pending.current = resolve;
+        setRequest(spec);
+      }), []);
+      const dialog = request ? h(Modal, {
+        open: true,
+        onClose: () => finish(false),
+        title: request.title,
+        tone: request.tone ?? 'warning',
+        closeLabel: t('close'),
+        description: request.description,
+        footer: h('div', { className: 'dss-modal-actions' },
+          h(Button, { variant: 'outline', size: 'sm', onClick: () => finish(false) }, request.cancelLabel ?? t('cancelAction')),
+          h(Button, { variant: 'primary', size: 'sm', onClick: () => finish(true) }, request.confirmLabel ?? t('confirmAction'))),
+      }) : null;
+      return [confirm, dialog];
+    }
+
+    function Authentication({ t, challenge: c, answer, onCancel }) {
+      const secret = useRef(null);
+      const [visible, setVisible] = useState(false);
+      const [remember, setRemember] = useState(true);
+      const [save, setSave] = useState(false);
+      const trust = c.kind === 'host-key', safe = secureOrigin();
+      const title = t(trust ? 'verify' : c.kind === 'keyboard-interactive' ? 'keyboard' : c.kind);
+      const canSave = c.kind === 'password' && c.canSave === true;
+      useLayoutEffect(() => {
+        const input = secret.current;
+        input?.focus();
+        return () => { if (input) input.value = ''; };
+      }, []);
+      function submit(event) {
+        event.preventDefault(); event.stopPropagation();
+        if (!secureOrigin() || !secret.current) return;
+        const value = secret.current.value;
+        secret.current.value = '';
+        answer(c.id, value, remember, canSave && save);
+      }
+      const cancelBtn = onCancel && h(Button, { variant: 'outline', size: 'sm', onClick: onCancel }, t('cancel'));
+      return h('form', { className: 'auth', onKeyDown: e => { if (e.key !== 'Escape') e.stopPropagation(); }, onSubmit: submit, autoComplete: 'off' },
+        h('div', { className: 'auth-head' },
+          trust && h(IconShieldOutlineRegular, { size: 16 }),
+          h('strong', null, title),
+          h(Tag, { tone: 'neutral', className: 'target-tag' }, h('bdi', { title: c.target }, c.target)),
+          h('span', { className: 'grow' }),
+          onCancel && h(Button, {
+            variant: 'ghost', size: 'sm', className: 'icon-only',
+            'aria-label': t('cancel'), title: t('cancel'), onClick: onCancel,
+            icon: h(IconCloseOutlineRegular, { size: 14 }),
+          })),
+        c.unavailable && h('div', { className: 'fail', role: 'alert' }, t('vaultError')),
+        c.retry && h('div', { className: 'fail', role: 'alert' }, t('retry')),
+        c.prompt && h('div', { id: 'sshDeskPrompt', className: 'auth-prompt', dir: 'auto' }, c.prompt),
+        trust ? h('div', { className: 'auth' },
+          h('small', null, t('compare')),
+          h('pre', null, [c.keyType, c.fingerprint].filter(Boolean).join('\n')),
+          h('div', { className: 'auth-actions' },
+            h(Button, {
+              variant: 'primary', size: 'sm',
+              disabled: !/^SHA256:[A-Za-z0-9+/]+={0,2}$/.test(c.fingerprint || ''),
+              onClick: () => answer(c.id, 'trust', false, false),
+            }, t('trust')),
+            cancelBtn))
+          : !safe ? h('div', { className: 'auth' },
+            h('div', { className: 'fail', role: 'alert' }, t('insecure')),
+            cancelBtn && h('div', { className: 'auth-actions' }, cancelBtn))
+            : h('div', { className: 'auth' },
+              h('div', { className: 'secret-box' },
+                h('input', {
+                  ref: secret, type: visible ? 'text' : 'password', maxLength: 8192,
+                  autoComplete: 'off', spellCheck: false, autoCapitalize: 'none', autoCorrect: 'off',
+                  placeholder: title, 'aria-label': title, 'aria-describedby': c.prompt ? 'sshDeskPrompt' : undefined,
+                  required: c.kind !== 'keyboard-interactive',
+                }),
+                h(Button, {
+                  variant: 'ghost', size: 'sm', className: 'icon-only',
+                  'aria-pressed': visible, 'aria-label': t(visible ? 'hide' : 'show'), title: t(visible ? 'hide' : 'show'),
+                  onClick: () => setVisible(v => !v),
+                  icon: h(visible ? IconEyeOffOutlineRegular : IconEyeOutlineRegular, { size: 15 }),
+                })),
+              (c.kind !== 'keyboard-interactive' || canSave) && h('div', { className: 'auth-opts' },
+                c.kind !== 'keyboard-interactive' && h(Checkbox, { checked: remember, onChange: setRemember, label: t('remember') }),
+                canSave && h(Checkbox, { checked: save, onChange: setSave, label: t('persist') })),
+              h('div', { className: 'auth-actions' },
+                h(Button, { type: 'submit', variant: 'primary', size: 'sm' }, t('next')),
+                c.kind === 'passphrase' && h(Button, { variant: 'outline', size: 'sm', onClick: () => answer(c.id, null, false, false) }, t('skip')),
+                cancelBtn)));
+    }
+
+    function difference(before, after) {
+      const a = before.split('\n'), b = after.split('\n');
+      let start = 0, end = 0;
+      while (start < a.length && a[start] === b[start]) start++;
+      while (end < Math.min(a.length, b.length) - start && a[a.length - end - 1] === b[b.length - end - 1]) end++;
+      return [
+        ...a.slice(Math.max(0, start - 2), start).map(s => '  ' + s),
+        ...a.slice(start, a.length - end).map(s => '- ' + s),
+        ...b.slice(start, b.length - end).map(s => '+ ' + s),
+        ...b.slice(b.length - end, b.length - end + 2).map(s => '  ' + s),
+      ];
+    }
+
+    function snapshot(initial) {
+      let value = initial;
+      const listeners = new Set();
+      return {
+        read: () => value,
+        subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+        set(next) { value = next; for (const fn of listeners) fn(); },
+      };
+    }
+
+    function dotState(status, op, alias) {
+      if (op?.busy && op.alias === alias) return op.waiting ? 'warning' : 'ongoing';
+      if (op?.failed === alias) return 'error';
+      if (status === 'connected' || status === 'active') return 'done';
+      if (status === 'connecting') return 'ongoing';
+      if (status === 'error') return 'error';
+      return 'idle';
+    }
+
+    function shortSession(id) {
+      const clean = String(id || '').replace(/^session[-_:]?/i, '');
+      return clean.length > 8 ? clean.slice(-6) : clean || String(id || '');
+    }
+    function sessionDisplayName(s, sourceAgentId, t) {
+      if (s.title) return s.title;
+      if (s.agentId === sourceAgentId) return t('currentSession');
+      return `${t('sessionBadge')} #${shortSession(s.agentId)}`;
+    }
+
+    const SidebarIcon = () => h(IconTerminalOutlineRegular, { size: 16 });
+
+    return {
+      inject: ['slots', 'locale', 'connection', 'layout'],
+      apply(ctx) {
+        const ns = 'sshDesk';
+        const dictionary = i => Object.fromEntries(Object.entries(messages).map(([k, v]) => [k, v[i]]));
+        Object.assign(messages, {
+          swLocal: ['本地', 'Local'], swManage: ['管理 SSH 主机', 'Manage SSH hosts'], swAuth: ['配置登录密码', 'Login credentials'],
+          swEdit: ['编辑主机配置', 'Edit host'], swSaved: ['已保存密码', 'Password saved'], swNone: ['未保存密码', 'No saved password'],
+          swUnavailable: ['密码存储不可用', 'Credential storage unavailable'], swReconnect: ['重新连接', 'Reconnect'],
+          swMore: ['主机详情', 'Host details'], swBack: ['返回主机列表', 'Back to hosts'], swRefresh: ['刷新指标', 'Refresh metrics'],
+          swInterrupt: ['继续操作会中断这些通道，是否继续？', 'Continuing will interrupt these channels. Proceed?'],
+        });
+        const switchOps = snapshot(new Map());
+        const metricCache = new Map();
+
+        function Switcher({ id, t, status }) {
+          const root = useRef(null), trigger = useRef(null), panel = useRef(null), list = useRef(null), detail = useRef(null);
+          const hover = useRef(), origin = useRef(), enterDetail = useRef(false), sampleSeq = useRef(0);
+          const [opened, open] = useState(false), [layout, place] = useState({}), [detailTop, setDetailTop] = useState(0), [query, filter] = useState('');
+          const [hosts, load] = useState(null), [loadError, fail] = useState(''), [revision, reload] = useState(0);
+          const [preview, peek] = useState(''), [vault, credential] = useState(null), [stats, sample] = useState(null);
+          const [askConfirm, confirmDialog] = useConfirm(t);
+          const op = useSyncExternalStore(switchOps.subscribe, switchOps.read).get(id);
+          const current = status?.host || '', state = status?.hosts?.find(x => x.alias === current);
+          const live = state?.status === 'connected', pending = !!op?.busy;
+          const all = [...(hosts || [])];
+          if (current && !all.some(x => x.alias === current)) all.unshift({ alias: current, fields: {}, missing: true });
+          const matches = all.filter(x => [x.alias, x.fields?.HostName, x.fields?.User, x.note].some(v => String(v || '').toLowerCase().includes(query.trim().toLowerCase())));
+          const item = all.find(x => x.alias === preview), selected = !!item && preview === current, connected = selected && live;
+
+          const rowBtn = (children, fn, props = {}) => h('button', { type: 'button', className: 'dss-row', onClick: fn, ...props }, children);
+          const info = (...children) => h('div', { className: 'dss-info' }, ...children);
+          const line = (...children) => h('div', { className: 'dss-line' }, ...children);
+          const cut = name => h('span', { className: 'dss-cut', title: name }, name);
+          const divider = () => h('div', { className: 'dss-split' });
+          const dotFor = (alias, compact = false) => {
+            const hostStatus = alias === current ? (state?.lastError && !live ? 'error' : state?.status) : undefined;
+            const kind = dotState(hostStatus, op, alias);
+            return h(StateDot, { state: kind, size: kind === 'ongoing' ? (compact ? 11 : 12) : (compact ? 7 : 8) });
+          };
+
+          const clearHover = useCallback(() => { clearTimeout(hover.current); }, []);
+          const close = useCallback((restore = true) => {
+            clearHover(); open(false); peek(''); filter('');
+            if (restore) trigger.current?.focus({ preventScroll: true });
+          }, [clearHover]);
+          const dismiss = useCallback(next => { if (!next) close(false); }, [close]);
+          useDismissOnOutsidePointer(root, opened, dismiss, panel);
+
+          function manage(alias, page) { close(false); openDesk(alias, page, id); }
+          function back() { clearHover(); peek(''); requestAnimationFrame(() => origin.current?.focus()); }
+          function alignDetail(targetAlias) {
+            if (!panel.current || !list.current || !detail.current || !layout.side) return;
+            const rows = list.current.querySelectorAll('[data-alias]');
+            let rowEl = null;
+            for (const el of rows) { if (el.dataset.alias === targetAlias) { rowEl = el; break; } }
+            const pRect = panel.current.getBoundingClientRect();
+            const dHeight = detail.current.offsetHeight || 220;
+            const vp = window.visualViewport;
+            const vpTop = vp?.offsetTop || 0, vpHeight = vp?.height || innerHeight;
+            const desired = rowEl ? rowEl.getBoundingClientRect().top - pRect.top - 4 : 0;
+            const minTop = (vpTop + 12) - pRect.top;
+            const maxTop = (vpTop + vpHeight - 12 - dHeight) - pRect.top;
+            setDetailTop(Math.round(Math.max(minTop, Math.min(desired, maxTop))));
+          }
+          function reveal(alias, row, focus) {
+            clearHover(); origin.current = row.querySelector('button:enabled'); enterDetail.current = focus;
+            if (preview === alias && focus) detail.current?.querySelector('button:enabled')?.focus();
+            peek(alias);
+          }
+
+          useLayoutEffect(() => {
+            if (!opened) return;
+            function position() {
+              const box = trigger.current.getBoundingClientRect(), viewport = window.visualViewport;
+              const w = viewport?.width || innerWidth, height = viewport?.height || innerHeight;
+              const x = viewport?.offsetLeft || 0, y = viewport?.offsetTop || 0;
+              const width = Math.min(256, w - 16), left = Math.max(8, Math.min(w - width - 8, box.left - x));
+              const above = box.top - y - 14, below = y + height - box.bottom - 14, up = above >= Math.min(380, below);
+              const side = w - left - width >= 296 ? 'right' : left >= 296 ? 'left' : '';
+              const max = Math.min(430, height - 24, Math.max(160, up ? above : below));
+              const edge = up ? { bottom: innerHeight - Math.max(y + max + 12, box.top - 6) } : { top: Math.min(box.bottom + 6, y + height - max - 12) };
+              place({ side, up, style: { left: x + left, width, ...edge, '--ds-height': max + 'px' } });
+            }
+            function outsideFocus(e) {
+              if (!root.current?.contains(e.target) && !panel.current?.contains(e.target)) close(false);
+            }
+            position();
+            (list.current?.querySelector('[aria-pressed=true]:enabled') || panel.current)?.focus({ preventScroll: true });
+            document.addEventListener('focusin', outsideFocus, true);
+            const sources = [window, window.visualViewport].filter(Boolean);
+            for (const source of sources) { source.addEventListener('resize', position); source.addEventListener('scroll', position, true); }
+            return () => {
+              clearHover();
+              document.removeEventListener('focusin', outsideFocus, true);
+              for (const source of sources) { source.removeEventListener('resize', position); source.removeEventListener('scroll', position, true); }
+            };
+          }, [opened, close, clearHover]);
+
+          useLayoutEffect(() => {
+            if (!item) return;
+            alignDetail(preview);
+            if (enterDetail.current || !layout.side) { enterDetail.current = false; detail.current?.querySelector('button:enabled')?.focus(); }
+          }, [preview, layout.side, layout.style, stats, vault]);
+
+          useEffect(() => {
+            if (!opened) return;
+            let valid = true;
+            load(null); fail('');
+            rpc(id, 'config').then(cfg => { if (valid) load(cfg.hosts); }, () => { if (valid) fail(t('unavailable')); });
+            return () => { valid = false; };
+          }, [opened, revision, id]);
+
+          useEffect(() => {
+            if (!opened || !preview) return;
+            let valid = true;
+            credential(null);
+            rpc(null, 'credential', { alias: preview }).then(v => { if (valid) credential({ alias: preview, saved: v.saved, available: v.available }); }, () => { if (valid) credential({ alias: preview, error: true }); });
+            return () => { valid = false; };
+          }, [opened, preview]);
+
+          useEffect(() => { sampleSeq.current++; sample(null); }, [id, current, live]);
+
+          const refresh = useCallback(async (targetAlias, forceFetch = false) => {
+            if (!targetAlias || pending) return;
+            const cacheKey = `${id}:${targetAlias}`;
+            const cached = metricCache.get(cacheKey);
+            if (!forceFetch && cached && Date.now() - cached.at < 5000) {
+              sample({ alias: targetAlias, data: cached.data, time: cached.time });
+              return;
+            }
+            const seq = ++sampleSeq.current;
+            sample(prev => prev?.alias === targetAlias ? { ...prev, busy: true } : { alias: targetAlias, busy: true });
+            try {
+              const data = await rpc(id, 'metrics', { alias: targetAlias });
+              const time = new Date().toLocaleTimeString();
+              metricCache.set(cacheKey, { data, time, at: Date.now() });
+              if (seq === sampleSeq.current) sample({ alias: targetAlias, data, time });
+            } catch (err) {
+              if (seq === sampleSeq.current) sample({ alias: targetAlias, error: err?.message || t('error') });
+            }
+          }, [id, pending, t]);
+
+          // Auto-sample lean metrics for the already-connected host when opening its detail card.
+          useEffect(() => {
+            if (opened && connected && preview && !pending) void refresh(preview, false);
+          }, [opened, connected, preview, pending, refresh]);
+
+          function writeOp(next) {
+            const ops = new Map(switchOps.read());
+            if (next) ops.set(id, next); else ops.delete(id);
+            switchOps.set(ops);
+          }
+
+          async function change(alias, force = false) {
+            if (switchOps.read().get(id)?.busy) return;
+            close(); showAuth(id, null);
+            const token = {}, operation = { busy: true, alias, token };
+            const valid = () => switchOps.read().get(id)?.token === token && !lifetime.signal.aborted;
+            writeOp(operation);
+            let timer, question, stopping = false;
+            function finish(message = '', failed = false) {
+              if (!valid()) return;
+              clearTimeout(timer); question = null;
+              writeOp(message ? { token, failed: failed ? alias : null, message } : null);
+              showAuth(id, message ? h('div', { className: 'row', role: failed ? 'alert' : 'status' },
+                h('span', { className: failed ? 'fail grow' : 'grow' }, [alias, message].filter(Boolean).join(' · ')),
+                h(Button, { variant: 'outline', size: 'sm', onClick: () => { if (valid()) { writeOp(null); showAuth(id, null); } } }, t('close'))) : null);
+            }
+            async function recover(message, failed) {
+              const latest = await rpc(id, 'status', { alias: '' }).catch(() => null);
+              if (valid() && latest) publish(id, latest);
+              finish(message, failed);
+            }
+            async function cancel(expired = false) {
+              if (!valid() || stopping) return;
+              stopping = true; clearTimeout(timer); question = null;
+              showAuth(id, null);
+              try { await rpc(id, 'cancel', { alias }); }
+              catch { return recover(t('authError'), true); }
+              await recover(expired ? t('expired') : '', expired);
+            }
+            function answer(key, value, remember, save) {
+              if (!valid() || stopping || !question || key !== question.id) return;
+              if (question.kind !== 'host-key' && value !== null && !secureOrigin()) return;
+              question = null; clearTimeout(timer); writeOp(operation);
+              void step('answer', { id: key, value, remember, save });
+            }
+            async function step(kind, payload) {
+              if (kind !== 'disconnect') {
+                showAuth(id, h('div', { className: 'row', role: 'status' },
+                  h(StateDot, { state: 'ongoing', size: 13 }),
+                  h('span', { className: 'grow' }, alias + ' · ' + t(payload.save ? 'committing' : 'connecting')),
+                  !payload.save && h(Button, { variant: 'outline', size: 'sm', onClick: () => cancel() }, t('cancel'))));
+              }
+              try {
+                const result = await rpc(id, kind, payload);
+                if (!valid() || stopping) return;
+                if (result.challenge) {
+                  const c = result.challenge;
+                  if (!c.id || !['host-key', 'password', 'passphrase', 'keyboard-interactive'].includes(c.kind)) throw Error(t('authError'));
+                  question = c; writeOp({ ...operation, waiting: true });
+                  timer = setTimeout(() => { if (question === c) void cancel(true); }, 120000);
+                  showAuth(id, h('div', { key: c.id, onKeyDown: e => { if (e.key === 'Escape') { e.stopPropagation(); void cancel(); } } },
+                    h(Authentication, { t, challenge: c, answer, onCancel: () => cancel() })));
+                  return;
+                }
+                sampleSeq.current++; sample(null); publish(id, result); finish(result.warning);
+              } catch (err) {
+                if (valid() && !stopping) await recover(kind === 'answer' ? t('authError') : err?.message || t('error'), true);
+              }
+            }
+            try {
+              const latest = await rpc(id, 'status', { alias: '' });
+              if (!valid()) return;
+              publish(id, latest);
+              const old = latest.host, prior = latest.hosts.find(x => x.alias === old);
+              if (!force && old === alias && (!alias || prior?.status === 'connected')) return finish();
+              if (!alias && !old) return finish();
+              if (prior?.activeChannels > 0) {
+                const confirmed = await askConfirm({
+                  title: t('interruptTitle'),
+                  description: `${old} · ${t('channels')} ${prior.activeChannels}\n${t('swInterrupt')}`,
+                  confirmLabel: t('next'),
+                });
+                if (!confirmed || !valid()) return finish();
+              }
+              await step(alias ? 'connect' : 'disconnect', { alias: alias || old, ...(force ? { force: true } : {}) });
+            } catch (err) { finish(err?.message || t('error'), true); }
+          }
+
+          function keys(e) {
+            e.stopPropagation();
+            if (e.nativeEvent.isComposing) return;
+            const inside = detail.current?.contains(e.target), input = e.target.tagName === 'INPUT';
+            const scope = inside ? detail.current : list.current;
+            if (e.key === 'Escape' || (e.key === 'ArrowLeft' && item && !input)) {
+              e.preventDefault(); if (item) back(); else close(); return;
+            }
+            if (input && e.key === 'Enter') {
+              e.preventDefault(); if (matches.length && !matches[0].missing) void change(matches[0].alias); return;
+            }
+            if (e.key === 'ArrowRight' && !input && !inside) {
+              const row = e.target.closest('[data-alias]');
+              if (row) { e.preventDefault(); reveal(row.dataset.alias, row, true); }
+              return;
+            }
+            if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key) || (input && ['Home', 'End'].includes(e.key))) return;
+            e.preventDefault(); clearHover();
+            if (!inside) peek('');
+            const options = [...scope.querySelectorAll('input,button:enabled:not(.dss-arrow)')];
+            const i = options.indexOf(e.target), n = options.length;
+            const idx = e.key === 'Home' ? 0 : e.key === 'End' || (e.key === 'ArrowUp' && i < 0) ? n - 1 : (i + (e.key === 'ArrowUp' ? -1 : 1) + n) % n;
+            options[idx]?.focus();
+          }
+
+          function hostRow(x) {
+            const alias = x.alias, active = alias === current, authenticating = pending && op.alias === alias;
+            const title = alias + ' · ' + t(authenticating ? (op.waiting ? 'waiting' : 'connecting') : active && live ? 'connected' : 'disconnected');
+            return h('div', {
+              key: alias, 'data-alias': alias,
+              className: 'dss-pair' + (preview === alias ? ' picked' : '') + (authenticating ? ' auth-active' : ''),
+              onPointerEnter: e => {
+                clearHover();
+                if (!layout.side || e.pointerType !== 'mouse' || detail.current?.contains(document.activeElement)) return;
+                const row = e.currentTarget;
+                hover.current = setTimeout(() => reveal(alias, row, false), 220);
+              },
+              onPointerLeave: clearHover,
+            },
+            rowBtn([
+              h('span', { key: 'dot', className: 'dss-lead' }, dotFor(alias)),
+              h('span', { key: 'name', className: 'dss-cut' }, alias),
+              active && h('span', { key: 'chk', className: 'dss-check' }, h(IconCheckOutlineRegular, { size: 14 })),
+            ], () => change(alias), {
+              className: 'dss-row dss-host-main',
+              disabled: pending || x.missing,
+              'aria-pressed': active,
+              title: title + '\n' + t('intent'),
+            }),
+            h('button', {
+              type: 'button', className: 'dss-arrow',
+              'aria-label': t('swMore') + ' ' + alias, 'aria-expanded': preview === alias,
+              onClick: e => reveal(alias, e.currentTarget.parentElement, true),
+            }, h(IconChevronRightOutlineRegular, { size: 14 })));
+          }
+
+          function usage(key, data) {
+            const raw = data[key] || '—', percent = raw.match(/(\d+)%/)?.[1];
+            return h('div', { key, className: 'dss-line', title: raw },
+              h('span', { style: { width: '4.5em' } }, t(key)),
+              h('div', { className: 'dss-meter' }, h('i', { style: { width: (percent || 0) + '%' } })),
+              h('span', { className: 'dss-percent' }, percent ? percent + '%' : '—'));
+          }
+
+          function details() {
+            if (!item) return null;
+            const { User, HostName, Port } = item.fields || {};
+            const address = [User, HostName || preview].filter(Boolean).join('@') + (Port ? ':' + Port : '');
+            const s = stats?.alias === preview ? stats : null, data = s?.data;
+            const message = op?.failed === preview ? op.message : selected && !live ? state?.lastError : '';
+            const side = layout.side, authenticating = pending && op.alias === preview;
+            const statusText = t(authenticating ? (op.waiting ? 'waiting' : 'connecting') : connected ? 'connected' : 'disconnected');
+            const tone = connected ? 'success' : authenticating ? 'warning' : message ? 'danger' : 'neutral';
+            return h(MenuSurface, {
+              ref: detail, compact: true,
+              className: 'dss-pane' + (side ? ' dss-detail' : ''),
+              role: 'group', 'aria-label': t('swMore'),
+              style: side ? { [side === 'left' ? 'right' : 'left']: 'calc(100% + 6px)', top: detailTop } : undefined,
+            },
+            !side && rowBtn([h('span', { key: 'i', className: 'dss-lead' }, h(IconChevronLeftOutlineRegular, { size: 14 })), t('swBack')], back),
+            info(
+              line(h('strong', { className: 'dss-cut', title: preview }, preview),
+                h(Tag, { tone }, h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 5 } }, dotFor(preview, true), statusText))),
+              !item.missing && h('bdi', { className: 'dss-addr', title: address }, address),
+              !item.missing && h('div', null, vault?.alias !== preview ? '…' : t(vault.error || !vault.available ? 'swUnavailable' : vault.saved ? 'swSaved' : 'swNone')),
+              message && h('div', { className: 'dss-error' }, message)),
+            connected && info(
+              line(
+                h('span', { className: 'dss-cut' }, `${t('channels')} ${state.activeChannels || 0}${data?.latency ? ' · ' + data.latency : ''}`),
+                h('button', {
+                  type: 'button', className: 'dss-mini-btn', disabled: pending || s?.busy,
+                  title: t('swRefresh'), 'aria-label': t('swRefresh'),
+                  onClick: () => void refresh(preview, true),
+                }, s?.busy ? h(StateDot, { state: 'ongoing', size: 11 }) : h(IconRefreshOutlineRegular, { size: 13 }))),
+              data && h('div', null, cut(data.os), ['cpu', 'memory', 'disk'].map(k => usage(k, data)),
+                line(h('span', { className: 'dss-cut' }, data.uptime), h('span', null, s.time))),
+              !data && s?.busy && h('div', null, t('busy')),
+              s?.error && h('div', { role: 'alert', className: 'dss-error' }, s.error)),
+            connected && !item.missing && rowBtn([h('span', { key: 'i', className: 'dss-lead' }, h(IconGaugeOutlineRegular, { size: 14 })), h('span', { key: 'l', className: 'dss-cut' }, t('metrics')), h('span', { key: 'e', className: 'dss-ext' }, h(IconRightUpOutlineRegular, { size: 13 }))], () => manage(preview, 'metrics')),
+            divider(),
+            pending && !authenticating && info(t('swAuthBusy')),
+            !item.missing && rowBtn([h('span', { key: 'i', className: 'dss-lead' }, h(IconWifiOutlineRegular, { size: 14 })), t(selected ? 'swReconnect' : 'connect')], () => change(preview, true), { disabled: pending, title: t('intent') }),
+            selected && rowBtn([h('span', { key: 'i', className: 'dss-lead' }, h(IconWifiOffOutlineRegular, { size: 14 })), t('disconnect')], () => change(''), { disabled: pending }),
+            !item.missing && divider(),
+            !item.missing && rowBtn([h('span', { key: 'i', className: 'dss-lead' }, h(IconShieldOutlineRegular, { size: 14 })), h('span', { key: 'l', className: 'dss-cut' }, t('swAuth')), h('span', { key: 'e', className: 'dss-ext' }, h(IconRightUpOutlineRegular, { size: 13 }))], () => manage(preview, 'auth')),
+            !item.missing && rowBtn([h('span', { key: 'i', className: 'dss-lead' }, h(IconEditOutlineRegular, { size: 14 })), h('span', { key: 'l', className: 'dss-cut' }, t('swEdit')), h('span', { key: 'e', className: 'dss-ext' }, h(IconRightUpOutlineRegular, { size: 13 }))], () => manage(preview, 'config')));
+          }
+
+          const label = pending && op.alias ? op.alias : current || 'SSH';
+          const title = [t('title'), current || t('swLocal'), pending ? t(op.waiting ? 'waiting' : 'connecting') : live ? t('connected') : current ? t('disconnected') : '', op?.message].filter(Boolean).join(' · ');
+          const popup = opened && createPortal(
+            h('div', {
+              className: 'dss-portal', ref: panel, tabIndex: -1, role: 'dialog', 'aria-label': t('title'),
+              style: layout.style, onKeyDown: keys, onClick: e => e.stopPropagation(), onPointerDown: e => e.stopPropagation(),
+            },
+            h(MenuSurface, { ref: list, className: 'dss-pane dss-main', hidden: !!item && !layout.side },
+              h('div', { className: 'dss-head' },
+                (all.length > 5 || query) && h(Input, {
+                  type: 'search', value: query, placeholder: t('search'), 'aria-label': t('search'),
+                  autoComplete: 'off', className: 'dss-search',
+                  icon: h(IconSearchOutlineRegular, { size: 14 }),
+                  onChange: e => { clearHover(); peek(''); filter(e.target.value); },
+                }),
+                rowBtn([
+                  h('span', { key: 'i', className: 'dss-lead' }, h(IconWindowOutlineRegular, { size: 14 })),
+                  cut(t('swLocal')),
+                  status != null && !current && h('span', { key: 'chk', className: 'dss-check' }, h(IconCheckOutlineRegular, { size: 14 })),
+                ], () => change(''), {
+                  disabled: pending, 'aria-pressed': status != null && !current, onPointerEnter: () => peek(''),
+                })),
+              h('div', { className: 'dss-body', onScroll: () => { if (preview) alignDetail(preview); } },
+                matches.map(hostRow),
+                loadError ? rowBtn([h('span', { key: 'i', className: 'dss-lead' }, h(IconRefreshOutlineRegular, { size: 14 })), loadError], () => reload(n => n + 1), { className: 'dss-row dss-error', title: t('reload') })
+                  : !hosts ? info(t('busy')) : !matches.length && info(t('empty'))),
+              h('div', { className: 'dss-foot' },
+                rowBtn([h('span', { key: 'i', className: 'dss-lead' }, h(IconPlusOutlineRegular, { size: 14 })), t('add')], () => manage('', 'config')),
+                rowBtn([h('span', { key: 'i', className: 'dss-lead' }, h(IconSettingsOutlineRegular, { size: 14 })), h('span', { key: 'l', className: 'dss-cut' }, t('swManage')), h('span', { key: 'e', className: 'dss-ext' }, h(IconRightUpOutlineRegular, { size: 13 }))], () => manage(undefined, undefined)))),
+            details()),
+            document.body);
+
+          return h(Fragment, null,
+            h('span', { className: 'dss-trigger-wrap', ref: root },
+              h('button', {
+                ref: trigger, type: 'button',
+                className: 'dss-trigger' + (live || pending ? ' active' : ''),
+                title, 'aria-label': title, 'aria-expanded': opened, 'aria-haspopup': 'dialog',
+                onClick: () => opened ? close() : open(true),
+                onKeyDown: e => { if (['ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); e.stopPropagation(); open(true); } },
+              },
+              h(IconTerminalOutlineRegular, { size: 15 }),
+              (current || pending) ? dotFor(pending ? op.alias : current, true) : null,
+              h('span', { className: 'cut' }, label),
+              h('span', { className: 'chev', 'aria-hidden': true }, h(IconChevronDownOutlineRegular, { size: 14 })))),
+            popup,
+            confirmDialog);
+        }
+
+        ctx.locale.register(ns, { zh: dictionary(0), en: dictionary(1) });
+        const heroes = snapshot(new Set()), authNodes = snapshot(new Map());
+        const panel = 'ssh-hosts';
+        let destination;
+        function openDesk(alias, page = 'config', agentId) {
+          destination = { alias, page, agentId };
+          ctx.layout.selectPanel(panel);
+        }
+        function showAuth(id, node) {
+          const next = new Map(authNodes.read());
+          if (node) next.set(id, node); else next.delete(id);
+          authNodes.set(next);
+        }
+        function Dock({ sessionId }) {
+          const node = useSyncExternalStore(authNodes.subscribe, authNodes.read).get(sessionId);
+          return node ? h('div', { className: 'sshDesk sshDock', onKeyDown: e => e.stopPropagation() }, node) : null;
+        }
+        const targets = snapshot(new Map());
+        const lifetime = new AbortController();
+        ctx.effect(() => () => lifetime.abort());
+        function uuid() {
+          if (crypto.randomUUID) return crypto.randomUUID();
+          return '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
+        }
+        const lookupScope = uuid();
+        async function rpc(agentId, action, payload = {}, scope = lookupScope) {
+          const args = agentId ? { agentId, action, payload } : { scope, action, payload };
+          const result = await ctx.connection.rpc.call('/api', agentId ? 'sshDesk/call' : 'sshDesk/manage', { args }, lifetime.signal);
+          if (!result.ok) throw new Error(result.error?.message || String(result.error));
+          return result.value;
+        }
+        const publish = (id, status) => targets.set(new Map(targets.read()).set(id, status));
+
+        function Trigger({ deskId, hero, t }) {
+          const visible = useSyncExternalStore(heroes.subscribe, heroes.read);
+          const status = useSyncExternalStore(targets.subscribe, targets.read).get(deskId);
+          const hide = !hero && visible.has(deskId);
+          useLayoutEffect(() => {
+            if (!hero) return;
+            heroes.set(new Set(heroes.read()).add(deskId));
+            return () => { const copy = new Set(heroes.read()); copy.delete(deskId); heroes.set(copy); };
+          }, [deskId, hero]);
+          useEffect(() => {
+            if (hide || !deskId) return;
+            let alive = true;
+            let querying = false;
+            async function refresh() {
+              if (querying || document.hidden) return;
+              const prev = targets.read().get(deskId);
+              querying = true;
+              try {
+                const s = await rpc(deskId, 'status', { alias: '' });
+                if (alive && prev === targets.read().get(deskId)) publish(deskId, s);
+              } catch {
+                if (alive && prev?.host && prev === targets.read().get(deskId)) publish(deskId, {
+                  ...prev, hosts: prev.hosts.map(x => x.alias === prev.host ? { ...x, status: 'error', lastError: t('statusError') } : x),
+                });
+              } finally { querying = false; }
+            }
+            refresh();
+            const timer = setInterval(() => { if (targets.read().get(deskId)?.host) refresh(); }, 8000);
+            document.addEventListener('visibilitychange', refresh);
+            window.addEventListener('focus', refresh);
+            return () => {
+              alive = false;
+              clearInterval(timer);
+              document.removeEventListener('visibilitychange', refresh);
+              window.removeEventListener('focus', refresh);
+            };
+          }, [deskId, hide]);
+          if (hide || !deskId) return null;
+          return h(Switcher, { key: deskId, id: deskId, t, status });
+        }
+
+        function Credentials({ alias, t, changed, start, forget, busy, vault, dirty, askConfirm, highlight, cardRef }) {
+          const [saved, setSaved] = useState(null), [visible, setVisible] = useState(false);
+          const secret = useRef(null), [persist, setPersist] = useState(!!vault);
+          useEffect(() => {
+            let live = true;
+            const input = secret.current;
+            if (vault) rpc(null, 'credential', { alias }).then(r => { if (live) setSaved(r.available ? r.saved : 'error'); }, () => { if (live) setSaved('error'); });
+            return () => { live = false; if (input) input.value = ''; };
+          }, [alias, changed, vault]);
+          function submit(e) {
+            e.preventDefault();
+            if (busy || !secureOrigin() || !secret.current?.value) return;
+            const password = secret.current.value;
+            secret.current.value = '';
+            start(password, persist && !!vault);
+          }
+          async function requestForget() {
+            if (await askConfirm({ title: t('forget'), description: t('confirmForget'), confirmLabel: t('forget') })) forget();
+          }
+          const badgeTone = saved === 'error' ? 'danger' : saved === true ? 'success' : 'neutral';
+          const badgeLabel = saved === 'error' ? t('swUnavailable') : saved === null ? t('busy') : t(saved ? 'swSaved' : 'swNone');
+          return h('div', { ref: cardRef, className: 'desk-card' + (highlight ? ' highlight' : '') },
+            h('div', { className: 'card-head' },
+              h(IconShieldOutlineRegular, { size: 15 }),
+              h('span', { className: 'card-title' }, t('auth')),
+              vault && h(Tag, { tone: badgeTone }, badgeLabel),
+              h('span', { className: 'grow' }),
+              saved === true && h(Button, {
+                variant: 'outline', size: 'sm', disabled: busy, onClick: requestForget,
+                icon: h(IconTrashOutlineRegular, { size: 14 }),
+              }, t('forget'))),
+            h('div', { className: 'card-body' },
+              !secureOrigin() ? h('div', { className: 'fail' }, t('insecure'))
+                : dirty ? h('small', null, t('needSave'))
+                  : h('form', { className: 'auth', autoComplete: 'off', onSubmit: submit },
+                    h('div', { className: 'cred-row' },
+                      h('div', { className: 'secret-box' },
+                        h('input', {
+                          ref: secret, type: visible ? 'text' : 'password', required: true, maxLength: 8192,
+                          autoComplete: 'new-password', spellCheck: false, disabled: busy,
+                          placeholder: t(saved === true ? 'replace' : 'password'), 'aria-label': t('password'),
+                        }),
+                        h(Button, {
+                          variant: 'ghost', size: 'sm', className: 'icon-only',
+                          'aria-pressed': visible, 'aria-label': t(visible ? 'hide' : 'show'), title: t(visible ? 'hide' : 'show'),
+                          onClick: () => setVisible(v => !v),
+                          icon: h(visible ? IconEyeOffOutlineRegular : IconEyeOutlineRegular, { size: 15 }),
+                        })),
+                      h(Button, { type: 'submit', variant: 'primary', size: 'sm', disabled: busy }, t(persist && vault ? 'verifySave' : 'test'))),
+                    vault && h('div', { className: 'auth-opts' },
+                      h(Checkbox, { checked: persist, onChange: setPersist, label: t('persist') })),
+                    vault && h('small', null, t('binding')))));
+        }
+
+        function OverviewMap({ overview, filter, setFilter, sourceAgentId, busy, t, onOpenHost, onConnectHost, onDisconnectHost, onDisconnectSession }) {
+          const stageRef = useRef(null), hubRef = useRef(null);
+          const sessRefs = useRef(new Map()), hostRefs = useRef(new Map());
+          const [edges, setEdges] = useState([]), [hoverKey, setHoverKey] = useState(null);
+
+          const hosts = (overview?.hosts || []).filter(x =>
+            [x.alias, x.fields?.HostName, x.fields?.User].some(v => String(v || '').toLowerCase().includes(filter.trim().toLowerCase())));
+          const sessions = overview?.sessions || [];
+          const visibleSessionNodes = sessions.length
+            ? sessions
+            : [{ agentId: '__local__', alias: '', status: 'idle', activeChannels: 0, placeholder: true }];
+          const anyLive = (overview?.hosts || []).some(x => x.connected);
+          const connectedCount = (overview?.hosts || []).filter(x => x.connected).length;
+
+          const recompute = useCallback(() => {
+            const stage = stageRef.current, hub = hubRef.current;
+            if (!stage || !hub) return;
+            const sr = stage.getBoundingClientRect();
+            const hr = hub.getBoundingClientRect();
+            const hxL = hr.left - sr.left, hxR = hr.right - sr.left, hy = hr.top - sr.top + hr.height / 2;
+            const next = [];
+            for (const s of visibleSessionNodes) {
+              const el = sessRefs.current.get(s.agentId);
+              if (!el) continue;
+              const r = el.getBoundingClientRect();
+              const x1 = r.right - sr.left, y1 = r.top - sr.top + r.height / 2;
+              const cx = (x1 + hxL) / 2;
+              const cls = s.placeholder ? 'offline' : s.status === 'connected' ? 'active' : s.status === 'connecting' ? 'connecting' : s.status === 'error' ? 'error' : 'offline';
+              next.push({ id: 's:' + s.agentId, host: s.alias, session: s.agentId, cls, d: `M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${hy}, ${hxL} ${hy}` });
+            }
+            for (const host of hosts) {
+              const el = hostRefs.current.get(host.alias);
+              if (!el) continue;
+              const r = el.getBoundingClientRect();
+              const x2 = r.left - sr.left, y2 = r.top - sr.top + r.height / 2;
+              const cx = (hxR + x2) / 2;
+              next.push({ id: 'h:' + host.alias, host: host.alias, cls: host.poolState, d: `M ${hxR} ${hy} C ${cx} ${hy}, ${cx} ${y2}, ${x2} ${y2}` });
+            }
+            setEdges(next);
+          }, [hosts.map(x => x.alias + ':' + x.poolState).join(','), visibleSessionNodes.map(x => x.agentId + ':' + x.status).join(',')]);
+
+          useLayoutEffect(() => {
+            recompute();
+            if (typeof ResizeObserver === 'undefined' || !stageRef.current) return;
+            const ro = new ResizeObserver(recompute);
+            ro.observe(stageRef.current);
+            window.addEventListener('resize', recompute);
+            return () => { ro.disconnect(); window.removeEventListener('resize', recompute); };
+          }, [recompute]);
+
+          const poolDot = poolState => poolState === 'standby'
+            ? h('span', { className: 'dot-standby', 'aria-hidden': true })
+            : h(StateDot, { state: dotState(poolState, null, ''), size: poolState === 'connecting' ? 12 : 8 });
+
+          return h('div', { className: 'overview-wrap' },
+            h('div', { className: 'topo-scroll' },
+              h('div', { className: 'overview-bar' },
+                h(Input, {
+                  type: 'search', value: filter, placeholder: t('findHost'), 'aria-label': t('findHost'),
+                  className: 'overview-search', icon: h(IconSearchOutlineRegular, { size: 14 }),
+                  onChange: e => setFilter(e.target.value),
+                }),
+                h('span', { className: 'grow' }),
+                h('span', { className: 'overview-stat' },
+                  `${connectedCount}/${overview?.hosts?.length || 0} ${t('connected')} · ${sessions.length} ${t('sessionBadge')}`)),
+              h('div', { className: 'topo-stage', ref: stageRef },
+                h('svg', { className: 'topo-svg', 'aria-hidden': true },
+                  edges.map(edge => {
+                    const lit = hoverKey && (edge.host === hoverKey.host || (hoverKey.session && edge.session === hoverKey.session));
+                    const dim = hoverKey && !lit;
+                    return h('path', {
+                      key: edge.id, d: edge.d,
+                      className: `topo-edge ${edge.cls}${lit ? ' lit' : ''}${dim ? ' dim' : ''}`,
+                    });
+                  })),
+                h('div', { className: 'topo-col' },
+                  h('div', { className: 'topo-col-label' }, t('topoApp')),
+                  visibleSessionNodes.map(s => {
+                    const label = s.placeholder ? t('thisDevice') : sessionDisplayName(s, sourceAgentId, t);
+                    return h('div', {
+                      key: s.agentId,
+                      ref: el => { if (el) sessRefs.current.set(s.agentId, el); else sessRefs.current.delete(s.agentId); },
+                      className: 'topo-node' + (s.status === 'connected' ? ' active' : s.status === 'error' ? ' error' : s.placeholder ? ' offline' : ''),
+                      onPointerEnter: () => !s.placeholder && setHoverKey({ session: s.agentId, host: s.alias }),
+                      onPointerLeave: () => setHoverKey(null),
+                    },
+                    h('span', { className: 'lead' }, s.placeholder ? h(IconWindowOutlineRegular, { size: 15 }) : h(StateDot, { state: dotState(s.status, null, ''), size: 8 })),
+                    h('div', { className: 'grow cut' },
+                      h('div', { className: 'row', style: { gap: 6 } },
+                        h('strong', { className: 'cut', style: { fontSize: 13 }, title: label }, label)),
+                      !s.placeholder && h('span', { className: 'topo-node-sub cut' }, `→ ${s.alias}${s.activeChannels ? ' · ' + t('channels') + ' ' + s.activeChannels : ''}`)),
+                    !s.placeholder && h(Button, {
+                      variant: 'ghost', size: 'sm', className: 'icon-only', disabled: !!busy,
+                      title: t('disconnect'), 'aria-label': t('disconnect'),
+                      icon: h(IconCloseOutlineRegular, { size: 13 }),
+                      onClick: () => onDisconnectSession(s),
+                    }));
+                  })),
+                h('div', { className: 'topo-hub-col' },
+                  h('div', { ref: hubRef, className: 'topo-hub' + (anyLive ? ' live' : '') },
+                    h(IconTerminalOutlineRegular, { size: 22 })),
+                  h('small', null, t('topoHub'))),
+                h('div', { className: 'topo-col' },
+                  h('div', { className: 'topo-col-label' }, t('topoHosts')),
+                  !hosts.length && h('div', { className: 'topo-node' }, h('small', null, t('empty'))),
+                  hosts.map(host => {
+                    const sub = [host.fields?.User, host.fields?.HostName || host.alias].filter(Boolean).join('@') +
+                      (host.fields?.Port && host.fields.Port !== '22' ? ':' + host.fields.Port : '');
+                    const stateTag = host.poolState === 'active'
+                      ? h(Tag, { tone: 'success' }, `${host.sessions.length} ${t('sessionBadge')}`)
+                      : host.poolState === 'standby'
+                        ? h(Tag, { tone: 'info' }, t('stateStandby'))
+                        : host.poolState === 'error'
+                          ? h(Tag, { tone: 'danger' }, t('error'))
+                          : null;
+                    return h('div', {
+                      key: host.alias,
+                      ref: el => { if (el) hostRefs.current.set(host.alias, el); else hostRefs.current.delete(host.alias); },
+                      className: `topo-node clickable ${host.poolState}`,
+                      onPointerEnter: () => setHoverKey({ host: host.alias }),
+                      onPointerLeave: () => setHoverKey(null),
+                      onClick: () => onOpenHost(host.alias),
+                    },
+                    h('span', { className: 'lead' }, poolDot(host.poolState)),
+                    h('div', { className: 'grow cut' },
+                      h('div', { className: 'row', style: { gap: 6 } },
+                        h('strong', { className: 'cut', style: { fontSize: 13 } }, host.alias),
+                        stateTag,
+                        host.autoConnect && h(Tag, { tone: 'outline' }, t('autoTag'))),
+                      h('span', { className: 'topo-node-sub cut' }, sub)),
+                    host.connected
+                      ? h(Button, {
+                        variant: 'ghost', size: 'sm', className: 'icon-only', disabled: !!busy,
+                        title: t('disconnectHost'), 'aria-label': t('disconnectHost'),
+                        icon: h(IconWifiOffOutlineRegular, { size: 14 }),
+                        onClick: e => { e.stopPropagation(); onDisconnectHost(host); },
+                      })
+                      : !host.missing && h(Button, {
+                        variant: 'ghost', size: 'sm', className: 'icon-only', disabled: !!busy,
+                        title: t('test'), 'aria-label': t('test'),
+                        icon: h(IconWifiOutlineRegular, { size: 14 }),
+                        onClick: e => { e.stopPropagation(); onConnectHost(host.alias); },
+                      }));
+                  })))),
+            h('div', { className: 'topo-legend' },
+              h('span', { className: 'legend-item' }, h('span', { className: 'legend-line active' }), t('stateActive')),
+              h('span', { className: 'legend-item' }, h('span', { className: 'legend-line standby' }), t('stateStandby')),
+              h('span', { className: 'legend-item' }, h('span', { className: 'legend-line offline' }), t('stateOffline')),
+              h('span', { className: 'grow' }),
+              h('span', null, `${overview?.hosts?.length || 0} ${t('hostCount')}`)));
+        }
+
+        function Desk({ t }) {
+          const [scope] = useState(uuid), [route] = useState(() => destination);
+          const sourceAgentId = route?.agentId;
+          const manage = useCallback((action, payload) => rpc(null, action, payload, scope), [scope]);
+          const [view, setView] = useState(() => route?.page === 'source' ? 'source' : route?.alias !== undefined ? 'list' : 'overview');
+          const [sourceTarget, setSourceTarget] = useState(null), [copiedSource, setCopiedSource] = useState(false);
+          const sourceLineRef = useRef(null);
+          const [overview, setOverview] = useState(null), [changed, setChanged] = useState(0);
+          const pending = useRef(0), credCardRef = useRef(null), autoSampleKey = useRef('');
+          const [config, setConfig] = useState(null), [filter, setFilter] = useState('');
+          const [alias, setAlias] = useState(''), [draft, setDraft] = useState({}), [preview, setPreview] = useState(null);
+          const [page, setPage] = useState('config'), [focusAuth, setFocusAuth] = useState(false), [sample, setSample] = useState(null);
+          const [busy, setBusy] = useState(''), [failure, setFailure] = useState(''), [notice, setNotice] = useState('');
+          const [showCustomJson, setShowCustomJson] = useState(false), [jsonDraft, setJsonDraft] = useState('[]');
+          const [askConfirm, confirmDialog] = useConfirm(t);
+
+          const hosts = overview?.hosts || (config?.hosts || []).map(x => ({ ...x, poolState: 'offline', connected: false, autoConnect: false, sessions: [] }));
+          const entry = hosts.find(x => x.alias === alias);
+          const connected = !!entry?.connected;
+          const [challenge, setChallenge] = useState(null);
+          const attempt = useRef(null);
+          const dirty = Object.keys(draft).some(k => draft[k].trim() !== String(k === 'Host' ? alias : entry?.fields?.[k] ?? '').trim());
+          const editable = !!config && !config.unavailable && (!alias || entry?.editable === true);
+          const match = hosts.filter(x => [x.alias, x.fields?.HostName, x.fields?.User].some(v => String(v || '').toLowerCase().includes(filter.trim().toLowerCase())));
+
+          function choose(name, targetPage = 'config') {
+            setAlias(name); setDraft({}); setPreview(null); setSample(null); autoSampleKey.current = '';
+            setPage(targetPage); setFocusAuth(false); setFailure(''); setNotice('');
+          }
+          async function guardDiscard(fn) {
+            if (!dirty || await askConfirm({ title: t('discardTitle'), description: t('discard'), confirmLabel: t('confirmAction') })) fn();
+          }
+          function close() { void guardDiscard(() => ctx.layout.selectPanel(null)); }
+          async function run(action, fn) {
+            const ticket = ++pending.current;
+            setBusy(action); setFailure(''); setNotice('');
+            try {
+              const commit = await fn();
+              if (pending.current === ticket) commit();
+            } catch (err) {
+              if (pending.current === ticket) setFailure(err?.message || String(err));
+            } finally { if (pending.current === ticket) setBusy(''); }
+          }
+          const refreshOverview = useCallback(async () => {
+            const ov = await manage('overview', {});
+            setOverview(ov);
+            return ov;
+          }, [manage]);
+
+          function load() {
+            run('reload', async () => {
+              const ov = await manage('overview', {});
+              const cfg = await manage('config', {}).catch(err => {
+                if (!ov.hosts.length) throw err;
+                return { unavailable: true, hosts: [], text: '' };
+              });
+              return () => {
+                setOverview(ov); setConfig(cfg);
+                setJsonDraft(JSON.stringify(ov.metricsConfig?.custom || [], null, 2));
+                const next = config ? alias : route?.alias ?? alias;
+                const picked = route?.alias === '' && !config ? '' : ov.hosts.some(x => x.alias === next) ? next : ov.hosts.find(x => x.connected)?.alias || ov.hosts[0]?.alias || '';
+                choose(picked, (!config && route?.page === 'metrics') ? 'metrics' : 'config');
+                if (!config && route?.alias && route.page === 'auth') setFocusAuth(true);
+                if (cfg.unavailable) setFailure(t('unavailable'));
+              };
+            });
+          }
+
+          useLayoutEffect(() => {
+            destination = undefined;
+            load();
+            return () => {
+              pending.current++; attempt.current = null;
+              void manage('dispose', {}).catch(() => {});
+            };
+          }, []);
+
+          useEffect(() => {
+            if (!focusAuth || page !== 'config' || view !== 'list') return;
+            credCardRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+            const timer = setTimeout(() => setFocusAuth(false), 2000);
+            return () => clearTimeout(timer);
+          }, [focusAuth, page, view, alias]);
+
+          // Keep Overview and List connection states synced with live chat sessions.
+          useEffect(() => {
+            if (busy) return;
+            let live = true;
+            const timer = setInterval(() => {
+              if (!document.hidden) manage('overview', {}).then(ov => { if (live) setOverview(ov); }, () => {});
+            }, 6000);
+            return () => { live = false; clearInterval(timer); };
+          }, [busy, manage]);
+
+          // Auto-sample when opening Metrics tab for any already-connected host (active session or standby pool).
+          useEffect(() => {
+            if (view !== 'list' || page !== 'metrics' || !alias || !connected || busy) return;
+            const key = `${alias}:${entry?.poolState}`;
+            if (autoSampleKey.current === key) return;
+            autoSampleKey.current = key;
+            stats();
+          }, [view, page, alias, connected, busy, entry?.poolState]);
+
+          function connection(action, targetAlias, password, save = false, extra = {}) {
+            if (busy || attempt.current) return;
+            const hostAlias = targetAlias ?? alias;
+            if (action === 'connect') {
+              setAlias(hostAlias);
+              setView('list');
+              setBusy('connect'); setFailure(''); setNotice(''); setSample(null);
+              const active = attempt.current = { alias: hostAlias, store: save, saving: save };
+              void advance(active, 'connect', {
+                alias: hostAlias, revision: config?.revision, standby: true, ...extra,
+                ...(password !== undefined && { password, save }),
+              });
+              return;
+            }
+            run(action, async () => {
+              const result = await manage(action, { alias: hostAlias, ...extra });
+              const ov = action === 'forget' ? await manage('overview', {}) : result.hosts ? result : await manage('overview', {});
+              return () => {
+                setOverview(ov);
+                if (action === 'forget') { setChanged(v => v + 1); setNotice(t(result.removed ? 'forgotten' : 'absent') + (connected ? ' · ' + t('clearSession') : '')); }
+                else { setSample(null); autoSampleKey.current = ''; }
+              };
+            });
+          }
+
+          async function confirmDisconnectHost(hostObj) {
+            const sessionsCount = hostObj.sessions?.length || 0;
+            const desc = sessionsCount > 0 || hostObj.activeChannels > 0
+              ? `${hostObj.alias} · ${sessionsCount} ${t('sessionBadge')} · ${t('channels')} ${hostObj.activeChannels || 0}\n${t('disconnectHostConfirm')}`
+              : `${hostObj.alias}\n${t('disconnectHostConfirm')}`;
+            if (await askConfirm({ title: t('disconnectHost'), description: desc, confirmLabel: t('disconnect') })) {
+              connection('disconnectHost', hostObj.alias);
+            }
+          }
+
+          async function confirmDisconnectSession(sessObj) {
+            const desc = `${sessObj.alias}${sessObj.activeChannels ? ' · ' + t('channels') + ' ' + sessObj.activeChannels : ''}\n${t('disconnectSessionConfirm')}`;
+            if (await askConfirm({ title: t('disconnect'), description: desc, confirmLabel: t('disconnect') })) {
+              run('disconnectSession', async () => {
+                const ov = await manage('disconnectSession', { agentId: sessObj.agentId, alias: sessObj.alias });
+                return () => {
+                  setOverview(ov);
+                  publish(sessObj.agentId, { host: '', hosts: [], vault: ov.vault });
+                };
+              });
+            }
+          }
+
+          async function advance(active, action, payload) {
+            try {
+              const result = await manage(action, payload);
+              if (active !== attempt.current) return;
+              if (result.challenge) {
+                const c = result.challenge;
+                if (!c.id || !['password', 'passphrase', 'keyboard-interactive', 'host-key'].includes(c.kind)) throw Error(t('authError'));
+                active.challenge = c;
+                setChallenge(c);
+                return;
+              }
+              const ov = await manage('overview', {}).catch(() => null);
+              if (ov) setOverview(ov);
+              setChanged(v => v + 1);
+              setNotice(result.warning || t(active.store ? 'savedLogin' : 'verified'));
+            } catch (error) {
+              if (active !== attempt.current) return;
+              const ov = await manage('overview', {}).catch(() => null);
+              if (active !== attempt.current) return;
+              if (ov) setOverview(ov);
+              setFailure(action === 'answer' ? t('authError') : error.message || t('error'));
+            }
+            attempt.current = null; setChallenge(null); setBusy('');
+          }
+
+          function answer(challengeId, value, remember, save) {
+            const active = attempt.current, c = active?.challenge;
+            if (!c || c.id !== challengeId || (c.kind !== 'host-key' && value !== null && !secureOrigin())) return;
+            active.challenge = null;
+            active.store ||= save; active.saving = active.store;
+            setChallenge(null);
+            void advance(active, 'answer', { id: c.id, value, remember, save });
+          }
+
+          useEffect(() => {
+            if (!challenge) return;
+            const timer = setTimeout(() => {
+              if (attempt.current?.challenge === challenge) cancelConnection(true);
+            }, 120000);
+            return () => clearTimeout(timer);
+          }, [challenge]);
+
+          function cancelConnection(expired = false) {
+            if (!attempt.current || (!expired && !attempt.current.challenge && attempt.current.saving)) return;
+            attempt.current = null; setChallenge(null);
+            run('cancel', async () => {
+              try { await manage('cancel', { alias }); }
+              finally { await refreshOverview().catch(() => {}); }
+              return () => setNotice(t(expired === true ? 'expired' : 'cancelled'));
+            });
+          }
+
+          function value(key) { return draft[key] ?? (key === 'Host' ? alias : entry?.fields?.[key] ?? ''); }
+          function review(e) {
+            e.preventDefault();
+            if (busy || !editable || !dirty) return;
+            const payload = Object.fromEntries(fields.map(k => [k, String(value(k)).trim()]));
+            run('preview', async () => {
+              const result = await manage('preview', { alias, revision: config.revision, fields: payload });
+              return () => result.text === config.text ? setNotice(t('unchanged')) : setPreview(result.text);
+            });
+          }
+          function save() {
+            if (typeof preview !== 'string' || !editable || busy) return;
+            run('save', async () => {
+              const cfg = await manage('save', { revision: config.revision, text: preview });
+              const ov = await manage('overview', {});
+              return () => { setConfig(cfg); setOverview(ov); choose(value('Host').trim()); setFilter(''); setNotice(t('saved')); };
+            });
+          }
+          function toggleAutoConnect(next) {
+            if (!alias || busy) return;
+            run('policy', async () => {
+              const ov = await manage('policy', { alias, autoConnect: next });
+              return () => setOverview(ov);
+            });
+          }
+          function saveCustomMetrics() {
+            let parsed;
+            try { parsed = JSON.parse(jsonDraft); }
+            catch { setFailure(t('invalidJson')); return; }
+            if (!Array.isArray(parsed)) { setFailure(t('invalidJson')); return; }
+            run('metricsConfig', async () => {
+              const ov = await manage('metricsConfig', { custom: parsed });
+              return () => {
+                setOverview(ov);
+                setJsonDraft(JSON.stringify(ov.metricsConfig?.custom || [], null, 2));
+                setNotice(t('jsonSaved'));
+                autoSampleKey.current = '';
+              };
+            });
+          }
+          function stats() {
+            run('metrics', async () => {
+              const ticketAtStart = pending.current;
+              try {
+                const data = await manage('metrics', { alias, ...(sourceAgentId ? { agentId: sourceAgentId } : {}) });
+                return () => setSample({ data, time: new Date().toLocaleTimeString() });
+              } finally {
+                const ov = await manage('overview', {}).catch(() => undefined);
+                if (pending.current === ticketAtStart && ov) setOverview(ov);
+              }
+            });
+          }
+
+          useEffect(() => {
+            if (view !== 'source' || !sourceTarget?.line) return;
+            sourceLineRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+          }, [view, sourceTarget]);
+
+          function openSourceAt(line, hostAlias) {
+            setSourceTarget(line ? { line, alias: hostAlias } : null);
+            setView('source');
+          }
+
+          function copySource() {
+            if (!config?.text || !navigator.clipboard?.writeText) return;
+            void navigator.clipboard.writeText(config.text).then(() => {
+              setCopiedSource(true);
+              setTimeout(() => setCopiedSource(false), 1800);
+            }).catch(() => {});
+          }
+
+          const note = text => h('small', null, text);
+          const space = h('span', { className: 'grow' });
+          const viewTabs = [
+            { value: 'overview', label: t('viewOverview'), id: 'sshView-overview', panelId: 'sshViewPanel-overview' },
+            { value: 'list', label: t('viewList'), id: 'sshView-list', panelId: 'sshViewPanel-list' },
+          ];
+          const tabKeys = alias ? ['config', 'metrics'] : [];
+          const activePage = tabKeys.includes(page) ? page : 'config';
+          const tabItems = tabKeys.map(k => ({ value: k, label: t(k === 'config' ? 'settings' : k), id: 'sshDeskTab-' + k, panelId: 'sshDeskPanel-' + k }));
+
+          function fieldInput(key, idx) {
+            const readOnly = !editable;
+            return h('label', { key, className: 'field' },
+              h('span', { className: 'field-head' }, h('span', null, t(key)), h('span', { className: 'field-code' }, key)),
+              h(Input, {
+                className: 'full-input', readOnly, disabled: !!busy, required: idx === 0,
+                type: key === 'Port' ? 'number' : 'text', min: key === 'Port' ? 1 : undefined, max: key === 'Port' ? 65535 : undefined,
+                placeholder: readOnly ? '' : hints[idx], autoComplete: 'off', spellCheck: false, value: value(key),
+                onChange: e => { const v = e.target.value; setDraft(old => ({ ...old, [key]: v })); setNotice(''); setFailure(''); },
+              }));
+          }
+
+          function renderGauge(key, raw) {
+            const pctMatch = String(raw || '').match(/([0-9.]+)%/);
+            const pct = pctMatch ? Math.min(100, Math.max(0, Number(pctMatch[1]))) : null;
+            const level = pct == null ? '' : pct >= 90 ? 'high' : pct >= 70 ? 'mid' : '';
+            const detailText = String(raw || '—').replace(/\s*\([0-9.]+%\)\s*$/, '');
+            return h('div', { key, className: 'gauge-card' },
+              h('div', { className: 'gauge-top' },
+                h('span', { className: 'stat-label' }, t(key)),
+                h('span', { className: 'gauge-pct' }, pct != null ? `${Math.round(pct)}%` : '—')),
+              h('div', { className: 'gauge-bar' }, h('i', { className: level, style: { width: (pct || 0) + '%' } })),
+              h('small', { className: 'cut', title: raw || '' }, detailText));
+          }
+
+          function renderSettings() {
+            const hostSessions = entry?.sessions || [];
+            return h(Fragment, null,
+              h('div', { className: 'desk-card' },
+                h('div', { className: 'card-head' },
+                  h(IconEditOutlineRegular, { size: 15 }),
+                  h('span', { className: 'card-title' }, preview !== null ? t('review') : t('connConfig')),
+                  entry && !editable && h(Tag, { tone: 'neutral' }, t('readonlyTag')),
+                  dirty && preview === null && h(Tag, { tone: 'warning' }, t('unsaved')),
+                  space,
+                  entry && (entry.editable && entry.line
+                    ? h('button', {
+                      type: 'button', className: 'source-link cut', title: t('locateSource'),
+                      onClick: () => void guardDiscard(() => openSourceAt(entry.line, entry.alias)),
+                    }, [entry.source || '~/.ssh/config', entry.line].filter(Boolean).join(':'), h(IconRightUpOutlineRegular, { size: 12 }))
+                    : h('small', { className: 'cut' }, [entry.source || '~/.ssh/config', entry.line].filter(Boolean).join(':')))),
+                h('div', { className: 'card-body' },
+                  preview !== null
+                    ? h('pre', { tabIndex: 0, className: 'diff-box' },
+                      difference(config.text, preview).map((l, i) => h('div', { key: i, className: l[0] === '+' ? 'plus' : l[0] === '-' ? 'minus' : '' }, l)))
+                    : h('form', { id: 'sshDeskForm', onSubmit: review, style: { display: 'flex', flexDirection: 'column', gap: 14 } },
+                      h('div', { className: 'grid-primary' }, fieldInput('Host', 0), fieldInput('HostName', 1), fieldInput('Port', 2)),
+                      h('div', { className: 'grid-secondary' }, fieldInput('User', 3), fieldInput('ProxyJump', 5)),
+                      fieldInput('IdentityFile', 4))),
+                h('div', { className: 'card-foot' },
+                  h('small', null, entry && !editable ? t('readonly') : alias ? t('isolated') : t('saved')),
+                  editable && h('div', { className: 'row' },
+                    preview !== null
+                      ? h(Button, { variant: 'outline', size: 'sm', disabled: !!busy, onClick: () => setPreview(null) }, t('back'))
+                      : dirty && h(Button, { variant: 'outline', size: 'sm', disabled: !!busy, onClick: () => choose(alias) }, t('undo')),
+                    preview !== null
+                      ? h(Button, { variant: 'primary', size: 'sm', disabled: !!busy, onClick: save }, t('save'))
+                      : h(Button, { type: 'submit', form: 'sshDeskForm', variant: 'primary', size: 'sm', disabled: !!busy || !dirty }, t('preview'))))),
+              alias && !entry?.missing && h('div', { className: 'desk-card' },
+                h('div', { className: 'card-body' },
+                  h('div', { className: 'policy-row' },
+                    h('div', { className: 'grow' },
+                      h('div', { className: 'row', style: { gap: 8 } },
+                        h('span', { className: 'card-title' }, t('autoConnectTitle')),
+                        entry?.autoConnect && h(Tag, { tone: 'success' }, t('autoTag'))),
+                      h('small', { style: { marginTop: 4 } }, t('autoConnectDesc'))),
+                    h(Switch, {
+                      checked: !!entry?.autoConnect,
+                      disabled: !!busy,
+                      label: t('autoConnectTitle'),
+                      onChange: toggleAutoConnect,
+                    })))),
+              alias && (hostSessions.length > 0 || entry?.poolState === 'standby') && h('div', { className: 'desk-card' },
+                h('div', { className: 'card-head' },
+                  h(IconLinkOutlineRegular, { size: 15 }),
+                  h('span', { className: 'card-title' }, t('activeSessionsTitle')),
+                  h(Tag, { tone: hostSessions.length ? 'success' : 'info' }, hostSessions.length ? `${hostSessions.length} ${t('sessionBadge')}` : t('stateStandby')),
+                  space,
+                  connected && h(Button, {
+                    variant: 'outline', size: 'sm', disabled: !!busy,
+                    icon: h(IconWifiOffOutlineRegular, { size: 13 }),
+                    onClick: () => void confirmDisconnectHost(entry),
+                  }, t('disconnectHost'))),
+                h('div', { className: 'card-body' },
+                  !hostSessions.length
+                    ? h('small', null, t('standbyHint'))
+                    : hostSessions.map(s => h('div', { key: s.agentId, className: 'sess-item' },
+                      h(StateDot, { state: dotState(s.status, null, ''), size: 8 }),
+                      h('span', { className: 'sess-id grow cut', title: sessionDisplayName(s, sourceAgentId, t) }, sessionDisplayName(s, sourceAgentId, t)),
+                      h(Tag, { tone: 'neutral' }, `${t('channels')} ${s.activeChannels || 0}`),
+                      h(Button, {
+                        variant: 'outline', size: 'sm', disabled: !!busy,
+                        onClick: () => void confirmDisconnectSession(s),
+                      }, t('disconnect')))))),
+              alias && !entry?.missing && h(Credentials, {
+                key: alias + changed, alias, t, changed, vault: overview?.vault, busy: !!busy, dirty, askConfirm,
+                highlight: focusAuth, cardRef: credCardRef,
+                start: (p, s) => connection('connect', alias, p, s), forget: () => connection('forget', alias),
+              }));
+          }
+
+          function renderMetrics() {
+            const d = sample?.data;
+            return h(Fragment, null,
+              h('div', { className: 'desk-card' },
+                h('div', { className: 'card-head' },
+                  h(IconGaugeOutlineRegular, { size: 15 }),
+                  h('span', { className: 'card-title' }, t('metrics')),
+                  sample && h(Tag, { tone: 'neutral' }, t('updated') + ' ' + sample.time),
+                  space,
+                  connected && h(Button, {
+                    variant: 'primary', size: 'sm', disabled: !!busy, onClick: stats,
+                    icon: h(IconRefreshOutlineRegular, { size: 14 }),
+                  }, d ? t('swRefresh') : t('sample'))),
+                h('div', { className: 'card-body' },
+                  !connected
+                    ? h('div', { className: 'empty-card' },
+                      h(IconGaugeOutlineRegular, { size: 22 }),
+                      h('div', null, t('offline')),
+                      h(Button, { variant: 'primary', size: 'sm', disabled: !!busy || dirty, onClick: () => connection('connect', alias) }, t('connectNow')))
+                    : !d
+                      ? h('div', { className: 'empty-card' },
+                        busy === 'metrics' ? h(StateDot, { state: 'ongoing', size: 18 }) : null,
+                        h('div', null, busy === 'metrics' ? t('busy') : t('help')),
+                        busy !== 'metrics' && h(Button, { variant: 'primary', size: 'sm', disabled: !!busy, onClick: stats, icon: h(IconRefreshOutlineRegular, { size: 14 }) }, t('sample')))
+                      : h(Fragment, null,
+                        h('small', { style: { fontFamily: 'ui-monospace,monospace' } }, d.os),
+                        h('div', { className: 'metrics-summary' },
+                          h('div', { className: 'stat-tile' }, h('div', { className: 'stat-label' }, t('uptime')), h('div', { className: 'stat-val' }, d.uptime || '—')),
+                          h('div', { className: 'stat-tile' }, h('div', { className: 'stat-label' }, t('load')), h('div', { className: 'stat-val' }, d.load || '—')),
+                          h('div', { className: 'stat-tile' }, h('div', { className: 'stat-label' }, t('latency')), h('div', { className: 'stat-val' }, d.latency || '—'))),
+                        h('div', { className: 'gauge-grid' },
+                          renderGauge('cpu', d.cpu),
+                          renderGauge('memory', d.memory),
+                          renderGauge('disk', d.disk)),
+                        Array.isArray(d.extras) && d.extras.length > 0 && h('div', { className: 'extra-grid' },
+                          d.extras.map(ex => h('div', { key: ex.key, className: 'stat-tile' },
+                            h('div', { className: 'stat-label' }, ex.label),
+                            h('div', { className: 'stat-val cut', title: ex.value }, ex.value))))))),
+              h('div', { className: 'desk-card' },
+                h('div', { className: 'card-head' },
+                  h(IconSettingsOutlineRegular, { size: 14 }),
+                  h('span', { className: 'card-title' }, t('customMetricsTitle')),
+                  h(Tag, { tone: 'neutral' }, String(overview?.metricsConfig?.custom?.length || 0)),
+                  space,
+                  h(Button, { variant: 'ghost', size: 'sm', onClick: () => setShowCustomJson(v => !v) }, showCustomJson ? t('hide') : t('show'))),
+                showCustomJson && h('div', { className: 'card-body' },
+                  h('small', null, t('customMetricsHint')),
+                  h('textarea', {
+                    className: 'json-area', value: jsonDraft, spellCheck: false,
+                    onChange: e => setJsonDraft(e.target.value),
+                  }),
+                  h('div', { className: 'row' },
+                    space,
+                    h(Button, { variant: 'primary', size: 'sm', disabled: !!busy, onClick: saveCustomMetrics }, t('saveJson'))))));
+          }
+
+          function renderSourceView() {
+            const lines = config?.text ? config.text.split(/\r?\n/) : [];
+            let hlStart = 0, hlEnd = 0;
+            if (sourceTarget?.line && sourceTarget.line <= lines.length) {
+              hlStart = sourceTarget.line;
+              hlEnd = hlStart;
+              for (let idx = hlStart; idx < lines.length; idx++) {
+                if (/^\s*(?:Host|Match|Include)[\s=]/i.test(lines[idx])) break;
+                hlEnd = idx + 1;
+              }
+              while (hlEnd > hlStart && !lines[hlEnd - 1].trim()) hlEnd--;
+            }
+            return h('div', { className: 'detail-pane' },
+              h('div', { className: 'desk-col', style: { maxWidth: 840 } },
+                h('div', { className: 'desk-card' },
+                  h('div', { className: 'card-head' },
+                    h(IconTerminalOutlineRegular, { size: 15 }),
+                    h('span', { className: 'card-title' }, '~/.ssh/config'),
+                    h(Tag, { tone: 'neutral' }, `${lines.length} ${t('linesCount')}`),
+                    h(Tag, { tone: 'outline' }, t('readonlyTag')),
+                    sourceTarget?.alias && h(Tag, { tone: 'info' }, `${t('locatedAt')}: ${sourceTarget.alias} (L${hlStart}${hlEnd > hlStart ? '-' + hlEnd : ''})`),
+                    space,
+                    sourceTarget?.alias && h(Button, {
+                      variant: 'outline', size: 'sm',
+                      icon: h(IconChevronLeftOutlineRegular, { size: 13 }),
+                      onClick: () => setView('list'),
+                    }, t('backList')),
+                    config?.text && h(Button, {
+                      variant: 'outline', size: 'sm',
+                      icon: h(copiedSource ? IconCheckOutlineRegular : IconCopyOutlineRegular, { size: 13 }),
+                      onClick: copySource,
+                    }, t(copiedSource ? 'copied' : 'copyAll'))),
+                  !config?.text
+                    ? h('div', { className: 'empty-card' }, t('unavailable'))
+                    : h('div', { className: 'code-view', tabIndex: 0 },
+                      lines.map((lineText, idx) => {
+                        const ln = idx + 1;
+                        const hl = hlStart > 0 && ln >= hlStart && ln <= hlEnd;
+                        return h('div', {
+                          key: ln,
+                          ref: ln === hlStart ? sourceLineRef : undefined,
+                          className: 'code-line' + (hl ? ' hl' : ''),
+                        },
+                        h('span', { className: 'code-ln' }, String(ln)),
+                        h('span', { className: 'code-txt' }, lineText || ' '));
+                      })))));
+          }
+
+          const hostStatusTag = () => {
+            const ps = entry?.poolState || 'offline';
+            const tone = ps === 'active' ? 'success' : ps === 'standby' ? 'info' : ps === 'connecting' ? 'warning' : ps === 'error' ? 'danger' : 'neutral';
+            const label = ps === 'active' ? `${t('stateActive')} · ${entry.sessions.length} ${t('sessionBadge')}`
+              : ps === 'standby' ? t('stateStandby')
+              : ps === 'connecting' ? t('connecting')
+              : ps === 'error' ? t('error')
+              : t('stateOffline');
+            return h(Tag, { tone }, h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 5 } },
+              ps === 'standby' ? h('span', { className: 'dot-standby' }) : h(StateDot, { state: dotState(ps, null, ''), size: ps === 'connecting' ? 11 : 7 }),
+              label));
+          };
+
+          const endpointLabel = entry
+            ? [entry.fields?.User, entry.fields?.HostName || alias].filter(Boolean).join('@') + (entry.fields?.Port ? ':' + entry.fields.Port : '')
+            : '';
+
+          return h('section', { className: 'sshDesk sshPage', 'aria-labelledby': 'sshDeskTitle' },
+            h('div', { className: 'bar' },
+              h('div', { className: 'bar-left' },
+                h(IconTerminalOutlineRegular, { size: 15 }),
+                h('strong', { id: 'sshDeskTitle' }, t('title'))),
+              h('div', { className: 'bar-center' },
+                h(SegmentedTabs, {
+                  items: viewTabs, value: view === 'source' ? 'list' : view,
+                  onChange: v => { if (!busy) void guardDiscard(() => { setSourceTarget(null); setView(v); }); },
+                  label: t('title'), size: 'sm', className: 'mode-tabs',
+                })),
+              h('div', { className: 'bar-right' },
+                h(Button, {
+                  variant: view === 'source' ? 'outline' : 'ghost', size: 'sm', disabled: !config || !!busy,
+                  icon: h(IconCodeOutlineRegular, { size: 14 }),
+                  onClick: () => void guardDiscard(() => {
+                    if (view === 'source') { setSourceTarget(null); setView('list'); }
+                    else openSourceAt(null, null);
+                  }),
+                }, t('viewSource')),
+                h(Button, {
+                  variant: 'ghost', size: 'sm', disabled: !config || !!busy,
+                  icon: h(IconPlusOutlineRegular, { size: 13 }),
+                  onClick: () => void guardDiscard(() => { setView('list'); choose(''); setFilter(''); }),
+                }, t('add')),
+                h(Button, {
+                  variant: 'ghost', size: 'sm', className: 'icon-only', disabled: !!busy,
+                  title: t('reload'), 'aria-label': t('reload'),
+                  icon: h(IconRefreshOutlineRegular, { size: 14 }),
+                  onClick: () => void guardDiscard(load),
+                }),
+                h(Button, {
+                  variant: 'ghost', size: 'sm', className: 'icon-only',
+                  title: t('backChat'), 'aria-label': t('backChat'),
+                  icon: h(IconCloseOutlineRegular, { size: 14 }),
+                  onClick: close,
+                }))),
+            view === 'overview' && busy !== 'connect'
+              ? h(OverviewMap, {
+                overview, filter, setFilter, sourceAgentId, busy, t,
+                onOpenHost: a => { choose(a, 'config'); setView('list'); },
+                onConnectHost: a => connection('connect', a),
+                onDisconnectHost: hostObj => void confirmDisconnectHost(hostObj),
+                onDisconnectSession: sessObj => void confirmDisconnectSession(sessObj),
+              })
+              : view === 'source' && busy !== 'connect'
+                ? renderSourceView()
+                : h('div', { className: 'cols' },
+                h('div', { className: 'hosts' },
+                  h('div', { className: 'hosts-head' },
+                    h('span', { className: 'hosts-title' }, t('hostList')),
+                    h(Tag, { tone: 'neutral' }, String(hosts.length)),
+                    space),
+                  h(Input, {
+                    type: 'search', value: filter, placeholder: t('search'), 'aria-label': t('search'),
+                    className: 'full-input', icon: h(IconSearchOutlineRegular, { size: 14 }),
+                    onChange: e => setFilter(e.target.value),
+                    onKeyDown: e => {
+                      if (!busy && match.length && !e.nativeEvent.isComposing && e.key === 'Enter') {
+                        void guardDiscard(() => choose(match[0].alias));
+                      }
+                    },
+                  }),
+                  h('div', { className: 'scroll' },
+                    !match.length && !busy && note(t('empty')),
+                    match.map((x, i) => {
+                      const ps = x.poolState || 'offline';
+                      const sub = [x.fields?.User, x.fields?.HostName || x.alias].filter(Boolean).join('@') + (x.fields?.Port && x.fields.Port !== '22' ? ':' + x.fields.Port : '');
+                      return h('button', {
+                        key: i, type: 'button', className: 'host-btn', disabled: !!busy,
+                        'aria-pressed': alias === x.alias,
+                        title: x.alias + ' · ' + t(ps === 'active' ? 'stateActive' : ps === 'standby' ? 'stateStandby' : ps === 'error' ? 'error' : 'stateOffline'),
+                        onClick: () => { if (x.alias !== alias) void guardDiscard(() => choose(x.alias)); },
+                      },
+                      h('span', { className: 'lead' }, ps === 'standby' ? h('span', { className: 'dot-standby' }) : h(StateDot, { state: dotState(ps, null, ''), size: ps === 'connecting' ? 12 : 8 })),
+                      h('span', { className: 'grow cut' }, x.alias, h('span', { className: 'host-sub cut' }, sub)),
+                      ps === 'active' && h(Tag, { tone: 'success' }, String(x.sessions.length)),
+                      ps === 'standby' && h(Tag, { tone: 'info' }, t('stateStandby')));
+                    }))),
+                h('div', { className: 'detail-pane' },
+                  h('div', { className: 'desk-col' },
+                    busy === 'connect'
+                      ? h('div', { className: 'desk-card' },
+                        h('div', { className: 'card-head' },
+                          h(StateDot, { state: challenge ? 'warning' : 'ongoing', size: 12 }),
+                          h('span', { className: 'card-title cut' }, alias),
+                          h(Tag, { tone: 'warning' }, t(challenge ? 'waiting' : 'connecting')),
+                          space,
+                          h(Button, { variant: 'outline', size: 'sm', disabled: !challenge && !!attempt.current?.saving, onClick: () => cancelConnection() }, t('cancel'))),
+                        h('div', { className: 'card-body', key: challenge?.id || 'connecting' },
+                          challenge
+                            ? h(Authentication, { t, challenge, answer })
+                            : h('div', { className: 'row', role: 'status' }, h(StateDot, { state: 'ongoing', size: 13 }), attempt.current?.saving ? t('committing') : t('connecting') + '…')))
+                      : h(Fragment, null,
+                        config && h('div', { className: 'hero-head' },
+                          h('div', null,
+                            h('div', { className: 'row' },
+                              h('h2', { className: 'hero-title cut', title: alias }, alias || t('add')),
+                              alias && hostStatusTag()),
+                            entry && h('div', { className: 'hero-meta' },
+                              h('span', null, endpointLabel),
+                              connected && h(Tag, { tone: 'neutral' }, `${t('channels')} ${entry.activeChannels || 0}`))),
+                          alias && h('div', { className: 'hero-actions' },
+                            connected && h(Button, { variant: 'outline', size: 'sm', disabled: !!busy, onClick: () => void confirmDisconnectHost(entry), icon: h(IconWifiOffOutlineRegular, { size: 14 }) }, t('disconnect')),
+                            !entry?.missing && h(Button, {
+                              variant: 'primary', size: 'sm', disabled: !!busy || dirty || preview !== null,
+                              title: t('isolated'), icon: h(IconWifiOutlineRegular, { size: 14 }),
+                              onClick: () => connection('connect', alias, undefined, false, connected ? { force: true } : {}),
+                            }, connected ? t('swReconnect') : t('test')))),
+                        config && preview === null && tabItems.length > 0 && h(SegmentedTabs, {
+                          items: tabItems, value: activePage,
+                          onChange: v => { if (!busy) setPage(v); },
+                          label: t('title'), size: 'sm', className: 'desk-tabs',
+                        }),
+                        (failure || entry?.lastError) && h('div', { className: 'banner is-err', role: 'alert' }, failure || entry.lastError),
+                        !failure && notice && h('div', { className: 'banner is-ok', role: 'status' }, notice),
+                        !config
+                          ? (!busy && h('div', { className: 'desk-card' }, h('div', { className: 'empty-card' }, t('unavailable'))))
+                          : h('div', { id: 'sshDeskPanel-' + activePage, style: { display: 'flex', flexDirection: 'column', gap: 14 }, key: JSON.stringify([alias, activePage, preview !== null]) },
+                            activePage === 'metrics' ? renderMetrics() : renderSettings()))))),
+            confirmDialog);
+        }
+
+        const tr = ctx.locale.bind(ns);
+        ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: panel, locale: ns }, Desk));
+        ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({ name: 'sidebar.panellist', id: panel, locale: ns, order: 20, label: () => tr('title') }, SidebarIcon));
+        ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({ name: 'conversation.input.dock', id: 'sshDesk.challenge', order: 30, locale: ns }, Dock));
+        ctx.slots.inject('shell.overlay', () => ctx.slots.register({ name: 'shell.overlay', id: 'sshDesk.styles', locale: ns }, () => h('style', null, css)));
+        for (const name of ['conversation.input.left', 'conversation.hero.options']) {
+          ctx.slots.inject(name, () => ctx.slots.register({ name, id: 'sshDesk.switcher', locale: ns, order: 12, inject: deskId => ({ deskId, hero: name === 'conversation.hero.options' }) }, Trigger));
+        }
+      },
+    };
+  },
+});

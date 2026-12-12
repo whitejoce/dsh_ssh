@@ -488,10 +488,12 @@ body[data-ds-dark-theme] .sshDesk .topo-node.offline{opacity:.68}
 .dss-header-pill .pill-meta{color:var(--dsw-alias-label-secondary);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dss-header-pill .pill-iso{padding:1px 5px;border-radius:4px;font-size:10.5px;background:color-mix(in srgb,var(--dsw-alias-link,#3b82f6) 16%,transparent);color:var(--dsw-alias-link,#3b82f6)}
 .dss-header-pill[aria-expanded=true]{border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary,#22c55e) 60%,var(--dsw-alias-border-l2));background:color-mix(in srgb,var(--dsw-alias-state-success-primary,#22c55e) 15%,var(--dsw-alias-bg-layer-1))}
-.dss-pop{position:fixed;z-index:40;width:272px;max-width:calc(100vw - 24px);font:inherit;font-size:12px;line-height:1.45;color:var(--dsw-alias-label-primary)}
+.dss-pop{position:fixed;z-index:40;width:288px;max-width:calc(100vw - 24px);font:inherit;font-size:12px;line-height:1.45;color:var(--dsw-alias-label-primary)}
 .dss-pop *{box-sizing:border-box;min-width:0}
 .dss-pop-card{padding:10px 12px;display:flex;flex-direction:column;gap:8px;border:0;box-shadow:var(--dsw-elevation-panel,0 6px 22px rgba(15,23,42,.12));--dsw-elevation-stroke-color:var(--dsw-alias-border-l2)}
+.dss-pop-card.is-collapsed{padding:6px 8px 6px 12px}
 .dss-pop-head{display:flex;align-items:center;gap:6px}
+.dss-pop-head.is-clickable{cursor:pointer}
 .dss-pop-kernel{font-family:var(--ds-font-family-code,"Cascadia Mono","JetBrains Mono",Consolas,monospace);font-size:11px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dss-pop-gauges{display:flex;flex-direction:column;gap:6px;padding:8px 9px;border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-card-fill,#f7f8fa);border:0.5px solid var(--dsw-alias-border-l2,rgba(128,128,128,.2))}
 body[data-ds-dark-theme] .dss-pop-gauges{background:var(--dsw-alias-bg-layer-2)}
@@ -513,7 +515,13 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
 .dss-pop-actions{display:flex}
 .dss-pop-actions button{width:100%}
 .dss-pop-anchor{display:inline-block;width:0;height:24px;pointer-events:none}
-.dss-pop-mini{color:var(--dsw-alias-label-secondary);font-size:11px;font-variant-numeric:tabular-nums}
+.dss-pop-mini{display:inline-flex;align-items:center;gap:6px;flex-shrink:0;font-size:11px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary)}
+.dss-pop-chip{display:inline-flex;align-items:baseline;gap:3px;white-space:nowrap}
+.dss-pop-chip i{font-style:normal;color:var(--dsw-alias-label-tertiary,var(--dsw-alias-label-secondary))}
+.dss-pop-chip b{font-weight:600;color:var(--dsw-alias-label-primary)}
+.dss-pop-chip.mid b{color:var(--dsw-alias-state-warn-label,#d97706)}
+.dss-pop-chip.high b{color:var(--dsw-alias-state-error-primary,#ef4444)}
+.dss-pop-sep{width:1px;height:10px;background:var(--dsw-alias-border-l2,rgba(128,128,128,.28));flex:none}
 .sshDesk.sshRightPane{display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidden;background:var(--dsw-alias-bg-base,transparent)}
 .sshRightPane .rp-head{display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:0.5px solid var(--edge);flex:none}
 .sshRightPane .rp-body{flex:1 1 auto;min-height:0;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:12px}
@@ -2806,8 +2814,17 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
           if (!alias && !switching) return null;
           const label = switching || alias;
           const d = cached?.data;
+          const cpuPct = d?.cpu?.match(/([0-9.]+)%/)?.[1];
           const memPct = d?.memory?.match(/([0-9.]+)%/)?.[1];
+          const diskPct = d?.disk?.match(/([0-9.]+)%/)?.[1];
           const lat = d?.latency || '';
+          const miniTip = [
+            cpuPct ? `${t('cpu')} ${Math.round(Number(cpuPct))}%` : '',
+            memPct ? `${t('memory')} ${Math.round(Number(memPct))}%` : '',
+            diskPct ? `${t('disk')} ${Math.round(Number(diskPct))}%` : '',
+            lat ? `${t('latency')} ${lat}` : '',
+          ].filter(Boolean).join(' · ');
+          const miniLvl = v => { const n = Number(v); return !Number.isFinite(n) ? '' : n >= 85 ? ' high' : n >= 65 ? ' mid' : ''; };
           const osParts = String(d?.os || '').trim().split(/\s+/);
           const shortOs = osParts.length >= 3 ? `${osParts[0]} ${osParts[1]} · ${osParts[2]}` : (d?.os || '');
 
@@ -2829,14 +2846,21 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
               'aria-label': label,
               style: { top: pos.top, right: pos.right },
             },
-            h(MenuSurface, { className: 'dss-pop-card' },
-              h('div', { className: 'dss-pop-head' },
+            h(MenuSurface, { className: 'dss-pop-card' + (collapsed ? ' is-collapsed' : '') },
+              h('div', {
+                className: 'dss-pop-head' + (collapsed ? ' is-clickable' : ''),
+                onClick: collapsed ? () => setCollapsed(false) : undefined,
+              },
                 h(StateDot, { state: switching ? 'ongoing' : live ? 'done' : 'error', size: 8 }),
                 h('strong', { className: 'cut', style: { fontSize: 13.5, fontWeight: 600 } }, label),
                 status?.isolated && h(Tag, { tone: 'info' }, t('isolatedTag')),
-                collapsed && live && h('span', { className: 'dss-pop-mini cut' },
-                  [memPct ? `${Math.round(Number(memPct))}%` : '', lat].filter(Boolean).join(' · ')),
                 h('span', { style: { flex: 1 } }),
+                collapsed && live && (cpuPct || memPct || lat) && h('span', { className: 'dss-pop-mini', title: miniTip },
+                  cpuPct && h('span', { className: 'dss-pop-chip' + miniLvl(cpuPct) }, h('i', null, t('cpu')), h('b', null, `${Math.round(Number(cpuPct))}%`)),
+                  cpuPct && memPct && h('span', { className: 'dss-pop-sep', 'aria-hidden': true }),
+                  memPct && h('span', { className: 'dss-pop-chip' + miniLvl(memPct) }, h('i', null, t('memory')), h('b', null, `${Math.round(Number(memPct))}%`)),
+                  (cpuPct || memPct) && lat && h('span', { className: 'dss-pop-sep', 'aria-hidden': true }),
+                  lat && h('span', { className: 'dss-pop-chip' }, h('b', null, lat.replace(/\s+/g, '')))),
                 live && !collapsed && h(Button, {
                   variant: 'ghost', size: 'sm', className: 'icon-only', disabled: !!busy,
                   title: t('swRefresh'), 'aria-label': t('swRefresh'),
@@ -2848,7 +2872,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                   title: t(collapsed ? 'show' : 'hide'), 'aria-label': t(collapsed ? 'show' : 'hide'),
                   icon: h('span', { style: { display: 'inline-flex', transform: collapsed ? 'rotate(0deg)' : 'rotate(180deg)', transition: 'transform 120ms ease' } },
                     h(IconChevronDownOutlineRegular, { size: 13 })),
-                  onClick: () => setCollapsed(v => !v),
+                  onClick: e => { e.stopPropagation(); setCollapsed(v => !v); },
                 })),
               !collapsed && h(Fragment, null,
                 shortOs && h('div', { className: 'dss-pop-kernel', title: d.os }, shortOs),

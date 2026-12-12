@@ -140,10 +140,26 @@ window.__ModuleLoader__.load({
       toolCollapse: ['收起', 'Collapse'],
       toolExpandRest: ['展开其余行', 'Show remaining lines'],
       toolCopy: ['复制', 'Copy'],
+      healthOk: ['运行正常', 'Healthy'],
+      healthWarn: ['资源偏紧', 'Elevated'],
+      healthHigh: ['负载偏高', 'High load'],
+      latFast: ['极快', 'Fast'],
+      latGood: ['良好', 'Good'],
+      latFair: ['一般', 'Fair'],
+      latSlow: ['偏慢', 'Slow'],
+      lvlIdle: ['空闲', 'Idle'],
+      lvlNormal: ['正常', 'Normal'],
+      lvlBusy: ['偏高', 'Busy'],
+      lvlFull: ['紧张', 'High'],
+      loadShort: ['1/5/15m 负载', '1/5/15m load'],
+      availLabel: ['可用', 'free'],
+      leftLabel: ['剩余', 'free'],
+      diskRoot: ['磁盘 /', 'Disk /'],
+      usedLabel: ['已用', 'Used'],
     };
 
     const css = `
-.sshDesk{--edge:var(--dsw-alias-border-l2,var(--dsw-alias-border-l3));--sub:var(--dsw-alias-label-secondary);--accent:var(--dsw-alias-link);--hover:var(--dsw-alias-interactive-bg-hover);--ok:var(--dsw-alias-state-success-primary);--warn:var(--dsw-alias-state-warning-primary,#d97706);--bad:var(--dsw-alias-state-error-primary);font:inherit;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-primary)}
+.sshDesk{--edge:var(--dsw-alias-border-l2,var(--dsw-alias-border-l3));--sub:var(--dsw-alias-label-secondary);--accent:var(--dsw-alias-link);--hover:var(--dsw-alias-interactive-bg-hover);--ok:var(--dsw-alias-state-success-primary);--warn:var(--dsw-alias-state-warning-primary,#d97706);--bad:var(--dsw-alias-state-error-primary);--mono:var(--ds-font-family-code,"Cascadia Mono","JetBrains Mono","SF Mono",Consolas,Menlo,monospace);font:inherit;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-primary)}
 .sshDesk *{box-sizing:border-box;min-width:0}
 .sshDesk.sshPage{display:grid;grid-template-rows:auto minmax(0,1fr);width:100%;height:100%;min-height:0;flex:1;overflow:hidden;container-type:inline-size}
 .sshDesk.sshDock{box-sizing:border-box;flex:none;width:calc(100% - var(--dsh-composer-side-clearance,16px)*2 - var(--dsh-composer-dock-inset,8px)*2);max-width:calc(var(--dsh-composer-card-max-width,760px) - var(--dsh-composer-dock-inset,8px)*2);max-height:46dvh;overflow:auto;padding:12px 16px;margin:0 auto 2px;background:var(--dsw-specific-menu,var(--dsw-alias-bg-layer-1));backdrop-filter:var(--dsw-menu-backdrop-filter,none);border:0.5px solid var(--dsw-alias-border-l1,var(--edge));border-radius:var(--dsw-radius-lg,14px);box-shadow:var(--dsw-elevation-panel,0 4px 18px rgba(0,0,0,.22));--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2);--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2)}
@@ -159,7 +175,7 @@ window.__ModuleLoader__.load({
 .sshDesk .scroll{overflow:auto;overscroll-behavior:contain;min-height:0;padding:2px}
 .sshDesk .host-btn{display:flex;align-items:center;width:100%;justify-content:flex-start;text-align:left;padding:8px 9px;gap:9px;margin-bottom:2px;border:0;border-radius:var(--dsw-radius-md,8px);background:transparent;color:inherit;font:inherit;cursor:pointer;transition:background 80ms ease}
 .sshDesk .host-btn:hover:not(:disabled){background:var(--hover)}.sshDesk .host-btn[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 13%,transparent);color:var(--accent)}
-.sshDesk .host-btn .host-sub{display:block;font:11.5px/1.35 ui-monospace,monospace;color:var(--sub);margin-top:1px}
+.sshDesk .host-btn .host-sub{display:block;font-size:11.5px;line-height:1.4;font-variant-numeric:tabular-nums;letter-spacing:.01em;color:var(--sub);margin-top:1px}
 .sshDesk .host-btn:focus-visible{outline:2px solid var(--dsw-focus-ring-color,var(--accent));outline-offset:-2px}
 .sshDesk .host-btn:disabled{opacity:.48;cursor:default}
 .sshDesk .lead{width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;flex:none}
@@ -169,12 +185,12 @@ window.__ModuleLoader__.load({
 .sshDesk .desk-col{width:100%;max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
 .sshDesk .hero-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .sshDesk .hero-title{font-size:20px;line-height:28px;font-weight:600;margin:0;color:var(--dsw-alias-label-primary)}
-.sshDesk .hero-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;font:12px/1.5 ui-monospace,monospace;color:var(--sub)}
+.sshDesk .hero-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;font-size:12.5px;line-height:1.5;font-variant-numeric:tabular-nums;color:var(--sub)}
 .sshDesk .hero-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:2px}
 .sshDesk .desk-tabs{max-width:340px}
-.sshDesk .source-link{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border:0;border-radius:6px;background:transparent;color:var(--sub);font:12px/1.4 ui-monospace,monospace;cursor:pointer;transition:background 80ms ease,color 80ms ease}
+.sshDesk .source-link{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border:0;border-radius:6px;background:transparent;color:var(--sub);font:12px/1.4 var(--mono);cursor:pointer;transition:background 80ms ease,color 80ms ease}
 .sshDesk .source-link:hover{background:var(--hover);color:var(--accent)}
-.sshDesk .code-view{max-height:calc(100dvh - 190px);overflow:auto;padding:8px 0;font:12px/1.65 ui-monospace,monospace;tab-size:4}
+.sshDesk .code-view{max-height:calc(100dvh - 190px);overflow:auto;padding:8px 0;font:12px/1.65 var(--mono);tab-size:4}
 .sshDesk .code-line{display:grid;grid-template-columns:46px minmax(0,1fr);padding:0 16px 0 0;border-left:2px solid transparent}
 .sshDesk .code-line.hl{background:color-mix(in srgb,var(--accent) 11%,transparent);border-left-color:var(--accent)}
 .sshDesk .code-ln{padding:0 12px 0 10px;text-align:right;color:var(--sub);opacity:.55;user-select:none;font-variant-numeric:tabular-nums}
@@ -192,31 +208,42 @@ window.__ModuleLoader__.load({
 .sshDesk .grid-secondary{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .sshDesk .field{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--sub)}
 .sshDesk .field-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
-.sshDesk .field-code{opacity:.7;font:11px/16px ui-monospace,monospace}
+.sshDesk .field-code{opacity:.7;font:11px/16px var(--mono)}
 .sshDesk .full-input{width:100%}.sshDesk .full-input input[readonly]{color:var(--sub)}
 .sshDesk .cred-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.sshDesk .cred-row .secret-box{flex:1 1 240px}
 .sshDesk .policy-row{display:flex;align-items:center;justify-content:space-between;gap:16px}
 .sshDesk .sess-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-2);border:0.5px solid var(--edge)}
-.sshDesk .sess-id{font:12px/1.4 ui-monospace,monospace;color:var(--dsw-alias-label-primary)}
-.sshDesk pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.7 ui-monospace,monospace;margin:0;tab-size:4}
+.sshDesk .sess-id{font-size:12.5px;line-height:1.4;color:var(--dsw-alias-label-primary)}
+.sshDesk pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.7 var(--mono);margin:0;tab-size:4}
 .sshDesk .diff-box{padding:12px 14px;border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-2);border:0.5px solid var(--edge);max-height:420px;overflow:auto}
 .sshDesk .plus{color:var(--ok)}.sshDesk .minus{color:var(--bad)}
+.sshDesk .metrics-meta{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;padding:9px 12px;border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-2);border:0.5px solid var(--edge);font-size:12px;color:var(--sub)}
+.sshDesk .metrics-meta-item{display:inline-flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+.sshDesk .metrics-meta-item b{color:var(--dsw-alias-label-primary);font-weight:500}
+.sshDesk .metrics-meta-sep{width:1px;height:12px;background:var(--edge)}
+.sshDesk .metrics-kernel{font-family:var(--mono);font-size:11.5px;color:var(--dsw-alias-label-primary)}
+.sshDesk .lat-good{color:var(--ok)}.sshDesk .lat-fair{color:var(--warn)}.sshDesk .lat-slow{color:var(--bad)}
 .sshDesk .metrics-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .sshDesk .stat-tile{padding:10px 12px;border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-2);border:0.5px solid var(--edge)}
-.sshDesk .stat-label{font-size:11px;color:var(--sub)}.sshDesk .stat-val{font-size:14px;font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums}
+.sshDesk .stat-label{font-size:11.5px;color:var(--sub)}.sshDesk .stat-val{font-size:14px;font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums}
 .sshDesk .gauge-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.sshDesk .gauge-card{padding:12px 14px;border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-2);border:0.5px solid var(--edge);display:flex;flex-direction:column;gap:8px}
-.sshDesk .gauge-top{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
-.sshDesk .gauge-pct{font-size:20px;line-height:24px;font-weight:600;font-variant-numeric:tabular-nums}
+.sshDesk .gauge-card{padding:13px 14px;border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-2);border:0.5px solid var(--edge);display:flex;flex-direction:column;gap:9px}
+.sshDesk .gauge-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.sshDesk .gauge-title{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--dsw-alias-label-primary)}
+.sshDesk .gauge-lvl{font-size:11px;padding:0 5px;border-radius:4px;line-height:17px;background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
+.sshDesk .gauge-lvl.mid{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
+.sshDesk .gauge-lvl.high{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
+.sshDesk .gauge-pct{font-size:21px;line-height:24px;font-weight:600;font-variant-numeric:tabular-nums}
 .sshDesk .gauge-bar{height:5px;border-radius:999px;background:var(--edge);overflow:hidden}
 .sshDesk .gauge-bar i{display:block;height:100%;border-radius:999px;background:var(--ok);transition:width 200ms ease}
 .sshDesk .gauge-bar i.mid{background:var(--warn)}.sshDesk .gauge-bar i.high{background:var(--bad)}
+.sshDesk .gauge-sub{font-size:11.5px;line-height:1.45;color:var(--sub);font-variant-numeric:tabular-nums}
 .sshDesk .extra-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
-.sshDesk .json-area{width:100%;min-height:84px;resize:vertical;padding:8px 10px;border:0.5px solid var(--edge);border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:12px/1.5 ui-monospace,monospace}
+.sshDesk .json-area{width:100%;min-height:84px;resize:vertical;padding:8px 10px;border:0.5px solid var(--edge);border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:12px/1.5 var(--mono)}
 .sshDesk .json-area:focus{outline:none;border-color:var(--accent)}
 .sshDesk .empty-card{padding:28px 16px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;color:var(--sub)}
 .sshDesk .auth{display:grid;gap:10px;max-width:560px;overflow-wrap:anywhere}.sshDesk.sshDock .auth,.sshDesk .desk-card .auth{max-width:none;width:100%;gap:9px}
-.sshDesk .auth-head{display:flex;align-items:center;gap:8px;min-height:26px}.sshDesk .target-tag{font-family:ui-monospace,monospace;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sshDesk .auth-head{display:flex;align-items:center;gap:8px;min-height:26px}.sshDesk .target-tag{font-family:var(--mono);max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sshDesk .auth-prompt{font-size:12px;color:var(--sub);white-space:pre-wrap}
 .sshDesk .auth pre{padding:10px 12px;margin:2px 0;background:var(--dsw-alias-bg-layer-2);border:0.5px solid var(--edge);border-radius:var(--dsw-radius-md,8px)}
 .sshDesk .secret-box{display:flex;align-items:center;gap:4px;height:32px;padding:0 4px 0 10px;border:0.5px solid var(--dsw-alias-border-l4,var(--edge));border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-1);transition:border-color 120ms ease}
@@ -229,8 +256,8 @@ window.__ModuleLoader__.load({
 .sshDesk .dot-standby{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
 /* Topology Overview Map (Reference A + B fusion) */
 .sshDesk .overview-wrap{display:flex;flex-direction:column;min-height:0;height:100%;overflow:hidden}
-.sshDesk .overview-bar{width:100%;max-width:980px;margin:0 auto 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:0 8px}
-.sshDesk .overview-search{width:210px!important}
+.sshDesk .overview-bar{width:100%;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;border-bottom:0.5px solid var(--edge);background:color-mix(in srgb,var(--hover) 22%,var(--dsw-alias-bg-base,transparent))}
+.sshDesk .overview-search{width:256px!important}
 .sshDesk .overview-ctrl{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--sub)}
 .sshDesk .mode-pill-group{display:inline-flex;align-items:center;padding:2px;border-radius:8px;border:0.5px solid var(--edge);background:var(--dsw-alias-bg-layer-1)}
 .sshDesk .mode-pill{border:0;background:transparent;color:var(--sub);font:inherit;font-size:11.5px;padding:2px 8px;border-radius:6px;cursor:pointer;transition:background 80ms ease,color 80ms ease}
@@ -239,8 +266,8 @@ window.__ModuleLoader__.load({
 .sshDesk .idle-select{height:24px;padding:0 6px;border:0.5px solid var(--edge);border-radius:7px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:11.5px;outline:none;cursor:pointer}
 .sshDesk .idle-select:focus{border-color:var(--accent)}
 .sshDesk .overview-stat{font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums}
-.sshDesk .topo-scroll{flex:1 1 auto;min-height:0;overflow:auto;padding:18px 20px 28px;background-image:radial-gradient(color-mix(in srgb,var(--sub) 18%,transparent) 1px,transparent 1px);background-size:20px 20px}
-.sshDesk .topo-stage{position:relative;width:100%;max-width:980px;min-height:320px;margin:0 auto;display:grid;grid-template-columns:minmax(190px,250px) 120px minmax(260px,360px);justify-content:space-between;align-items:center;gap:16px;padding:10px 8px}
+.sshDesk .topo-scroll{flex:1 1 auto;min-height:0;overflow:auto;padding:22px 24px 32px;background-image:radial-gradient(color-mix(in srgb,var(--sub) 18%,transparent) 1px,transparent 1px);background-size:20px 20px}
+.sshDesk .topo-stage{position:relative;width:100%;max-width:1100px;min-height:360px;margin:0 auto;display:grid;grid-template-columns:minmax(220px,280px) 120px minmax(280px,380px);justify-content:space-between;align-items:center;gap:16px;padding:10px 8px}
 .sshDesk .topo-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 .sshDesk .topo-edge{fill:none;stroke-linecap:round;transition:stroke-opacity 150ms ease,stroke-width 150ms ease}
 .sshDesk .topo-edge.active{stroke:var(--ok);stroke-width:2}
@@ -268,7 +295,7 @@ window.__ModuleLoader__.load({
 .sshDesk .topo-node.isolated{border-color:color-mix(in srgb,var(--accent) 52%,var(--edge))}
 .sshDesk .topo-node.standby{border-color:color-mix(in srgb,var(--accent) 38%,var(--edge))}
 .sshDesk .topo-node.error{border-color:color-mix(in srgb,var(--bad) 48%,var(--edge))}
-.sshDesk .topo-node-sub{display:block;font:11.5px/1.35 ui-monospace,monospace;color:var(--sub)}
+.sshDesk .topo-node-sub{display:block;font-size:11.5px;line-height:1.4;font-variant-numeric:tabular-nums;letter-spacing:.01em;color:var(--sub)}
 .sshDesk .topo-legend{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:9px 20px;border-top:0.5px solid var(--edge);font-size:12px;color:var(--sub);background:var(--dsw-alias-bg-base,transparent)}
 .sshDesk .legend-item{display:inline-flex;align-items:center;gap:6px}
 .sshDesk .legend-line{display:inline-block;width:16px;height:0;border-top:2px solid var(--edge)}
@@ -284,19 +311,19 @@ window.__ModuleLoader__.load({
 .sshDesk .sftp-row{display:grid;grid-template-columns:20px minmax(0,1fr) 82px 132px auto;align-items:center;gap:10px;padding:7px 12px;border-bottom:0.5px solid var(--edge);font-size:12.5px}
 .sshDesk .sftp-row:last-child{border-bottom:0}
 .sshDesk .sftp-row.dir{cursor:pointer}.sshDesk .sftp-row.dir:hover{background:var(--hover)}
-.sshDesk .sftp-name{font-family:ui-monospace,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sshDesk .sftp-name{font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sshDesk .sftp-meta{font-size:11.5px;color:var(--sub);font-variant-numeric:tabular-nums;text-align:right}
 .sshDesk .policy-divider{border-top:0.5px solid var(--edge);margin:2px 0}
 .sshDesk .sess-link{border:0;background:transparent;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .sshDesk .sess-link:hover{color:var(--accent);text-decoration:underline}
 .sshTool-sep{display:inline-block;width:1px;height:10px;margin:0 6px;background:var(--dsw-alias-border-l2,rgba(128,128,128,.35));vertical-align:middle}
-.sshTool-host{display:inline-flex;align-items:center;padding:0 6px;height:18px;border-radius:5px;margin-right:6px;font:11px/18px ui-monospace,monospace;background:color-mix(in srgb,var(--dsw-alias-link,#3b82f6) 14%,transparent);color:var(--dsw-alias-link,#3b82f6);vertical-align:middle}
-.sshTool-summary{font-family:ui-monospace,monospace;font-size:12px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:440px;display:inline-block;vertical-align:middle}
+.sshTool-host{display:inline-flex;align-items:center;padding:0 6px;height:18px;border-radius:5px;margin-right:6px;font:11px/18px var(--ds-font-family-code,"Cascadia Mono","JetBrains Mono",Consolas,monospace);background:color-mix(in srgb,var(--dsw-alias-link,#3b82f6) 14%,transparent);color:var(--dsw-alias-link,#3b82f6);vertical-align:middle}
+.sshTool-summary{font-family:var(--ds-font-family-code,"Cascadia Mono","JetBrains Mono",Consolas,monospace);font-size:12px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:440px;display:inline-block;vertical-align:middle}
 .sshTool-summary.is-err{color:var(--dsw-alias-state-error-primary)}
-.sshTool-meta{margin-left:6px;font:11px/16px ui-monospace,monospace;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}
-.sshTool-exit{margin-left:6px;padding:0 5px;border-radius:4px;font:11px/16px ui-monospace,monospace;background:color-mix(in srgb,var(--dsw-alias-state-error-primary,#ef4444) 16%,transparent);color:var(--dsw-alias-state-error-primary,#ef4444)}
+.sshTool-meta{margin-left:6px;font:11px/16px var(--ds-font-family-code,"Cascadia Mono","JetBrains Mono",Consolas,monospace);color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}
+.sshTool-exit{margin-left:6px;padding:0 5px;border-radius:4px;font:11px/16px var(--ds-font-family-code,"Cascadia Mono","JetBrains Mono",Consolas,monospace);background:color-mix(in srgb,var(--dsw-alias-state-error-primary,#ef4444) 16%,transparent);color:var(--dsw-alias-state-error-primary,#ef4444)}
 .sshTool-body{padding:6px 0 4px 22px}
-.sshTool-pre{margin:0;padding:10px 12px;border-radius:var(--dsw-radius-md,8px);border:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);font:12px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;color:var(--dsw-alias-label-primary)}
+.sshTool-pre{margin:0;padding:10px 12px;border-radius:var(--dsw-radius-md,8px);border:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);font:12px/1.6 var(--ds-font-family-code,"Cascadia Mono","JetBrains Mono",Consolas,monospace);white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;color:var(--dsw-alias-label-primary)}
 @container(max-width:740px){.sshDesk .cols{grid-template-columns:100%;grid-template-rows:auto minmax(0,1fr)}.sshDesk .hosts{padding:8px;border-right:none;border-bottom:0.5px solid var(--edge);gap:6px}.sshDesk .hosts .scroll{display:flex;gap:6px}.sshDesk .host-btn{width:auto;max-width:160px;flex:none;padding:5px 8px}.sshDesk .host-btn .host-sub{display:none}.sshDesk .detail-pane{padding:14px}.sshDesk .grid-primary,.sshDesk .grid-secondary,.sshDesk .metrics-summary,.sshDesk .gauge-grid{grid-template-columns:1fr}.sshDesk .field-code{display:none}.sshDesk .bar{display:flex;flex-wrap:wrap;justify-content:space-between;padding:8px 10px}.sshDesk .topo-stage{grid-template-columns:1fr;gap:20px}.sshDesk .topo-svg{display:none}}
 /* Composer Switcher */
 .dss-trigger-wrap{display:inline-flex;min-width:0}
@@ -334,7 +361,7 @@ window.__ModuleLoader__.load({
 .dss-split{border-top:0.5px solid var(--ds-sep);margin:4px 2px}
 .dss-info{padding:6px 8px;color:var(--ds-muted);font-size:12px;display:flex;flex-direction:column;gap:4px}
 .dss-line{display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}.dss-line strong{color:var(--dsw-alias-label-primary);font-size:14px;font-weight:600}
-.dss-addr{display:block;font:12px/1.4 ui-monospace,monospace;color:var(--ds-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dss-addr{display:block;font-size:12px;line-height:1.45;font-variant-numeric:tabular-nums;color:var(--ds-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dss-error{color:var(--ds-warn);font-size:12px}
 .dss-meter{flex:1;height:4px;background:var(--ds-sep);border-radius:9px;overflow:hidden}.dss-meter i{display:block;height:100%;background:var(--ds-accent)}
 .dss-percent{width:4ch;text-align:right}
@@ -1086,41 +1113,41 @@ window.__ModuleLoader__.load({
             : h(StateDot, { state: dotState(poolState, null, ''), size: poolState === 'connecting' ? 12 : 8 });
 
           return h('div', { className: 'overview-wrap' },
+            h('div', { className: 'overview-bar' },
+              h(Input, {
+                type: 'search', value: filter, placeholder: t('search'), 'aria-label': t('search'),
+                className: 'overview-search', icon: h(IconSearchOutlineRegular, { size: 14 }),
+                onChange: e => setFilter(e.target.value),
+              }),
+              h('div', { className: 'overview-ctrl', title: t('modeDesc') },
+                h('span', null, t('connModeLabel')),
+                h('div', { className: 'mode-pill-group', role: 'group', 'aria-label': t('connModeLabel') },
+                  h('button', {
+                    type: 'button', disabled: !!busy,
+                    className: 'mode-pill' + (globalMode === 'shared' ? ' on' : ''),
+                    onClick: () => globalMode !== 'shared' && onChangeGlobalPolicy({ connectionMode: 'shared' }),
+                  }, t('modeShared')),
+                  h('button', {
+                    type: 'button', disabled: !!busy,
+                    className: 'mode-pill' + (globalMode === 'isolated' ? ' on' : ''),
+                    onClick: () => globalMode !== 'isolated' && onChangeGlobalPolicy({ connectionMode: 'isolated' }),
+                  }, t('modeIsolated')))),
+              h('label', { className: 'overview-ctrl' },
+                h('span', null, t('standbyIdleLabel')),
+                h('select', {
+                  className: 'idle-select', value: String(idleMin), disabled: !!busy,
+                  'aria-label': t('standbyIdleLabel'),
+                  onChange: e => onChangeGlobalPolicy({ standbyIdleMin: Number(e.target.value) }),
+                },
+                h('option', { value: '0' }, t('standbyNever')),
+                h('option', { value: '5' }, `5 ${t('standbyMin')}`),
+                h('option', { value: '15' }, `15 ${t('standbyMin')}`),
+                h('option', { value: '30' }, `30 ${t('standbyMin')}`),
+                h('option', { value: '60' }, `60 ${t('standbyMin')}`))),
+              h('span', { className: 'grow' }),
+              h('span', { className: 'overview-stat' },
+                `${connectedCount}/${overview?.hosts?.length || 0} ${t('connected')} · ${sessions.length} ${t('sessionBadge')}`)),
             h('div', { className: 'topo-scroll' },
-              h('div', { className: 'overview-bar' },
-                h(Input, {
-                  type: 'search', value: filter, placeholder: t('findHost'), 'aria-label': t('findHost'),
-                  className: 'overview-search', icon: h(IconSearchOutlineRegular, { size: 14 }),
-                  onChange: e => setFilter(e.target.value),
-                }),
-                h('div', { className: 'overview-ctrl', title: t('modeDesc') },
-                  h('span', null, t('connModeLabel')),
-                  h('div', { className: 'mode-pill-group', role: 'group', 'aria-label': t('connModeLabel') },
-                    h('button', {
-                      type: 'button', disabled: !!busy,
-                      className: 'mode-pill' + (globalMode === 'shared' ? ' on' : ''),
-                      onClick: () => globalMode !== 'shared' && onChangeGlobalPolicy({ connectionMode: 'shared' }),
-                    }, t('modeShared')),
-                    h('button', {
-                      type: 'button', disabled: !!busy,
-                      className: 'mode-pill' + (globalMode === 'isolated' ? ' on' : ''),
-                      onClick: () => globalMode !== 'isolated' && onChangeGlobalPolicy({ connectionMode: 'isolated' }),
-                    }, t('modeIsolated')))),
-                h('label', { className: 'overview-ctrl' },
-                  h('span', null, t('standbyIdleLabel')),
-                  h('select', {
-                    className: 'idle-select', value: String(idleMin), disabled: !!busy,
-                    'aria-label': t('standbyIdleLabel'),
-                    onChange: e => onChangeGlobalPolicy({ standbyIdleMin: Number(e.target.value) }),
-                  },
-                  h('option', { value: '0' }, t('standbyNever')),
-                  h('option', { value: '5' }, `5 ${t('standbyMin')}`),
-                  h('option', { value: '15' }, `15 ${t('standbyMin')}`),
-                  h('option', { value: '30' }, `30 ${t('standbyMin')}`),
-                  h('option', { value: '60' }, `60 ${t('standbyMin')}`))),
-                h('span', { className: 'grow' }),
-                h('span', { className: 'overview-stat' },
-                  `${connectedCount}/${overview?.hosts?.length || 0} ${t('connected')} · ${sessions.length} ${t('sessionBadge')}`)),
               h('div', { className: 'topo-stage', ref: stageRef },
                 h('svg', { className: 'topo-svg', 'aria-hidden': true },
                   edges.map(edge => {
@@ -1651,17 +1678,29 @@ window.__ModuleLoader__.load({
               }));
           }
 
-          function renderGauge(key, raw) {
-            const pctMatch = String(raw || '').match(/([0-9.]+)%/);
-            const pct = pctMatch ? Math.min(100, Math.max(0, Number(pctMatch[1]))) : null;
-            const level = pct == null ? '' : pct >= 90 ? 'high' : pct >= 70 ? 'mid' : '';
-            const detailText = String(raw || '—').replace(/\s*\([0-9.]+%\)\s*$/, '');
+          function parsePct(raw) {
+            const m = String(raw || '').match(/([0-9.]+)%/);
+            return m ? Math.min(100, Math.max(0, Number(m[1]))) : null;
+          }
+
+          function parseCapacity(raw, freeWord) {
+            const m = String(raw || '').match(/([0-9.]+)\s*\/\s*([0-9.]+)\s*(MiB|GiB)/i);
+            if (!m) return String(raw || '—').replace(/\s*\([0-9.]+%\)\s*$/, '');
+            const used = Number(m[1]), total = Number(m[2]), unit = m[3];
+            const free = Math.max(0, total - used).toFixed(1);
+            return `${t('usedLabel')} ${m[1]} / ${m[2]} ${unit} · ${freeWord} ${free} ${unit}`;
+          }
+
+          function renderGauge(key, titleText, raw, subText) {
+            const pct = parsePct(raw);
+            const level = pct == null ? '' : pct >= 85 ? 'high' : pct >= 65 ? 'mid' : '';
+            const lvlText = pct == null ? '' : pct >= 85 ? t('lvlFull') : pct >= 65 ? t('lvlBusy') : pct < 20 ? t('lvlIdle') : t('lvlNormal');
             return h('div', { key, className: 'gauge-card' },
               h('div', { className: 'gauge-top' },
-                h('span', { className: 'stat-label' }, t(key)),
+                h('span', { className: 'gauge-title' }, titleText, lvlText && h('span', { className: 'gauge-lvl ' + level }, lvlText)),
                 h('span', { className: 'gauge-pct' }, pct != null ? `${Math.round(pct)}%` : '—')),
               h('div', { className: 'gauge-bar' }, h('i', { className: level, style: { width: (pct || 0) + '%' } })),
-              h('small', { className: 'cut', title: raw || '' }, detailText));
+              h('div', { className: 'gauge-sub cut', title: subText || '' }, subText || '—'));
           }
 
           function renderSettings() {
@@ -1793,15 +1832,27 @@ window.__ModuleLoader__.load({
 
           function renderMetrics() {
             const d = sample?.data;
+            const cpuPct = parsePct(d?.cpu), memPct = parsePct(d?.memory), diskPct = parsePct(d?.disk);
+            const maxPct = Math.max(cpuPct || 0, memPct || 0, diskPct || 0);
+            const healthTone = !d ? null : maxPct >= 85 ? 'danger' : maxPct >= 65 ? 'warning' : 'success';
+            const healthKey = !d ? null : maxPct >= 85 ? 'healthHigh' : maxPct >= 65 ? 'healthWarn' : 'healthOk';
+            const latMs = Number(String(d?.latency || '').match(/(\d+)/)?.[1]);
+            const latCls = Number.isFinite(latMs) ? (latMs >= 350 ? 'lat-slow' : latMs >= 150 ? 'lat-fair' : 'lat-good') : '';
+            const latWord = Number.isFinite(latMs) ? t(latMs < 50 ? 'latFast' : latMs < 150 ? 'latGood' : latMs < 350 ? 'latFair' : 'latSlow') : '';
+            const osParts = String(d?.os || '').trim().split(/\s+/);
+            const kernelLabel = osParts.length >= 2 ? `${osParts[0]} ${osParts[1]}` : (d?.os || '');
+            const archLabel = osParts.length >= 3 ? osParts[2] : '';
+            const loadLine = d?.load ? `${t('loadShort')}: ${d.load.split(/\s+/).join(' · ')}` : '—';
             return h(Fragment, null,
               h('div', { className: 'desk-card' },
                 h('div', { className: 'card-head' },
                   h(IconGaugeOutlineRegular, { size: 15 }),
                   h('span', { className: 'card-title' }, t('metrics')),
+                  healthTone && h(Tag, { tone: healthTone }, t(healthKey)),
                   sample && h(Tag, { tone: 'neutral' }, t('updated') + ' ' + sample.time),
                   space,
                   connected && h(Button, {
-                    variant: 'primary', size: 'sm', disabled: !!busy, onClick: stats,
+                    variant: d ? 'outline' : 'primary', size: 'sm', disabled: !!busy, onClick: stats,
                     icon: h(IconRefreshOutlineRegular, { size: 14 }),
                   }, d ? t('swRefresh') : t('sample'))),
                 h('div', { className: 'card-body' },
@@ -1816,15 +1867,21 @@ window.__ModuleLoader__.load({
                         h('div', null, busy === 'metrics' ? t('busy') : t('help')),
                         busy !== 'metrics' && h(Button, { variant: 'primary', size: 'sm', disabled: !!busy, onClick: stats, icon: h(IconRefreshOutlineRegular, { size: 14 }) }, t('sample')))
                       : h(Fragment, null,
-                        h('small', { style: { fontFamily: 'ui-monospace,monospace' } }, d.os),
-                        h('div', { className: 'metrics-summary' },
-                          h('div', { className: 'stat-tile' }, h('div', { className: 'stat-label' }, t('uptime')), h('div', { className: 'stat-val' }, d.uptime || '—')),
-                          h('div', { className: 'stat-tile' }, h('div', { className: 'stat-label' }, t('load')), h('div', { className: 'stat-val' }, d.load || '—')),
-                          h('div', { className: 'stat-tile' }, h('div', { className: 'stat-label' }, t('latency')), h('div', { className: 'stat-val' }, d.latency || '—'))),
+                        h('div', { className: 'metrics-meta' },
+                          h('span', { className: 'metrics-meta-item', title: d.os },
+                            h('span', { className: 'metrics-kernel' }, kernelLabel),
+                            archLabel && h(Tag, { tone: 'neutral' }, archLabel)),
+                          h('span', { className: 'metrics-meta-sep', 'aria-hidden': true }),
+                          h('span', { className: 'metrics-meta-item' }, t('uptime'), h('b', null, d.uptime || '—')),
+                          h('span', { className: 'metrics-meta-sep', 'aria-hidden': true }),
+                          h('span', { className: 'metrics-meta-item' },
+                            t('latency'),
+                            h('b', null, d.latency || '—'),
+                            latWord && h('span', { className: latCls }, `· ${latWord}`))),
                         h('div', { className: 'gauge-grid' },
-                          renderGauge('cpu', d.cpu),
-                          renderGauge('memory', d.memory),
-                          renderGauge('disk', d.disk)),
+                          renderGauge('cpu', t('cpu'), d.cpu, loadLine),
+                          renderGauge('memory', t('memory'), d.memory, parseCapacity(d.memory, t('availLabel'))),
+                          renderGauge('disk', t('diskRoot'), d.disk, parseCapacity(d.disk, t('leftLabel')))),
                         Array.isArray(d.extras) && d.extras.length > 0 && h('div', { className: 'extra-grid' },
                           d.extras.map(ex => h('div', { key: ex.key, className: 'stat-tile' },
                             h('div', { className: 'stat-label' }, ex.label),

@@ -42,6 +42,8 @@ test('SSH sidebar selects the registered panel, composer switcher, and native to
     assert.equal(props.hero,slot.includes('hero'))
   }
   assert.ok(entries.has('conversation.input.dock'))
+  assert.ok(entries.has('conversation.session.header.utilities'))
+  assert.ok(entries.has('sidebar.right.pane.tab'))
   for (const key of ['ssh_exec', 'ssh_upload', 'ssh_download', 'ssh_connect', 'ssh_status', 'ssh_output']) {
     assert.ok(toolViews.has(key), `missing tool.call.toolview registration for ${key}`)
   }

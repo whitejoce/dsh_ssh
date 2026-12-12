@@ -158,7 +158,7 @@ export function verifyKnownHostKey(hostname, port, keyBlob, knownHostsFiles) {
             content = fs.readFileSync(filePath, "utf8");
         }
         catch (err) {
-            if (err.code === "ENOENT")
+            if (err?.code === "ENOENT")
                 continue;
             throw err;
         }
@@ -198,8 +198,9 @@ export function verifyKnownHostKey(hostname, port, keyBlob, knownHostsFiles) {
             }
         }
     }
-    if (matched)
+    if (matched) {
         return { status: "match", keyType, fingerprint };
+    }
     if (mismatch) {
         return {
             status: "mismatch",
@@ -221,12 +222,14 @@ export function appendKnownHostKey(knownHostsFile, hostname, port, keyBlob) {
     if (!fs.existsSync(dir)) {
         fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     }
-    if (!/^[a-z0-9_.:%-]+$/i.test(hostname))
-        throw new Error('Unsafe host name');
+    if (!/^[a-z0-9_.:%-]+$/i.test(hostname)) {
+        throw new Error("Unsafe host name");
+    }
     const entry = fs.lstatSync(knownHostsFile, { throwIfNoEntry: false });
-    if (entry && (!entry.isFile() || entry.nlink !== 1))
-        throw new Error('Unsafe known_hosts');
-    const prefix = entry?.size && !fs.readFileSync(knownHostsFile, 'utf8').endsWith('\n') ? '\n' : '';
+    if (entry && (!entry.isFile() || entry.nlink !== 1)) {
+        throw new Error("Unsafe known_hosts");
+    }
+    const prefix = entry?.size && !fs.readFileSync(knownHostsFile, "utf8").endsWith("\n") ? "\n" : "";
     fs.appendFileSync(knownHostsFile, prefix + line, { encoding: "utf8", mode: 0o600 });
 }
 function detectSshAgent() {
@@ -833,7 +836,8 @@ export class Ssh2Transport {
                     pauseHandshakeTimer();
                     waitingForInteractiveAuth = true;
                     void promptFn({
-                        kind: "password", fingerprint: verifiedFingerprint,
+                        kind: "password",
+                        fingerprint: verifiedFingerprint,
                         alias: host.alias,
                         hostname: host.hostname,
                         port: host.port,
@@ -969,8 +973,9 @@ export class Ssh2Transport {
                         if (!result.accepted) {
                             hostKeyRejectReason = result.reason ?? "Host key verification failed.";
                         }
-                        if (result.accepted)
+                        if (result.accepted) {
                             verifiedFingerprint = formatHostKeyFingerprint(key);
+                        }
                         verify(result.accepted);
                     })
                         .catch((err) => {
@@ -1032,9 +1037,10 @@ export class Ssh2Transport {
             if (approved && !signal?.aborted) {
                 const targetFile = host.knownHostsFiles[0];
                 const now = () => verifyKnownHostKey(host.hostname, host.port, keyBlob, host.knownHostsFiles).status;
-                if (targetFile && now() === 'unknown')
+                if (targetFile && now() === "unknown") {
                     appendKnownHostKey(targetFile, host.hostname, host.port, keyBlob);
-                return { accepted: now() === 'match' };
+                }
+                return { accepted: now() === "match" };
             }
             return {
                 accepted: false,

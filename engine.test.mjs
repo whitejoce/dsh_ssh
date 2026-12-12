@@ -57,7 +57,22 @@ async function fixture(t, mode = 'publickey') {
       s.attrs(id, {mode:0o100600,size:data.length});
     };
     s.on('STAT',info).on('LSTAT',info).on('FSTAT',id=>info(id,'/sample'));
-    s.on('REALPATH', id=>s.name(id,[{filename:'/',longname:'/',attrs:{mode:0o40700}}]));
+    s.on('REALPATH', (id, p) => {
+      const target = p === '/sample' ? '/sample' : '/';
+      s.name(id,[{filename:target,longname:target,attrs:{mode:target==='/'?0o40700:0o100600}}]);
+    });
+    let dirListed = false;
+    s.on('OPENDIR', (id, p) => {
+      if (p !== '/') return s.status(id, 2);
+      dirListed = false;
+      s.handle(id, Buffer.from([2]));
+    });
+    s.on('READDIR', id => {
+      if (dirListed) return s.status(id, 1);
+      dirListed = true;
+      const items = data ? [{ filename: 'sample', longname: '-rw------- 1 t t 0 sample', attrs: { mode: 0o100600, size: data.length, mtime: 1700000000 } }] : [];
+      s.name(id, items);
+    });
     s.on('OPEN',(id,name,flags)=>{
       if (name!=='/sample') return s.status(id,2);
       if (flags & utils.sftp.OPEN_MODE.WRITE) data=Buffer.alloc(0);
@@ -314,4 +329,43 @@ test('SFTP passes local cwd, path order, overwrite, timeout and cancellation to 
     assert.equal(options.timeoutMs, 3000);
     assert.ok(options.signal instanceof AbortSignal);
   }
+});
+
+test('per-session output budgets and outputIds are isolated on a shared engine', async t => {
+  const { engine } = await fixture(t);
+  await engine.connect('local');
+  // Exhaust session A turn output budget.
+  let outA;
+  for (let i = 0; i < 6; i++) outA = await engine.run('ssh_exec', { command: 'long' }, undefined, undefined, 'sess-A');
+  assert.match(outA.text, /turn output budget reached/);
+  assert.ok(outA.outputId);
+  // Session B on the same engine still has full fresh budget and cannot read session A's outputId.
+  const outB = await engine.run('ssh_exec', { command: 'x' }, undefined, undefined, 'sess-B');
+  assert.equal(outB.text, 'hello');
+  const cross = await engine.run('ssh_output', { outputId: outA.outputId, limit: 5 }, undefined, undefined, 'sess-B');
+  assert.equal(cross.status, 'error');
+  // Session A can read its own outputId, and resetting B does not reset A.
+  const own = await engine.run('ssh_output', { outputId: outA.outputId, limit: 5 }, undefined, undefined, 'sess-A');
+  assert.equal(own.status, 'ok');
+  engine.resetTurnBudget('sess-B');
+  assert.match((await engine.run('ssh_exec', { command: 'long' }, undefined, undefined, 'sess-A')).text, /turn output budget reached/);
+  engine.resetTurnBudget('sess-A');
+  assert.equal((await engine.run('ssh_exec', { command: 'x' }, undefined, undefined, 'sess-A')).text, 'hello');
+  engine.releaseSession('sess-A');
+});
+
+test('SFTP browser listDir, uploadBytes and downloadBytes round trip on loopback server', {timeout:15000}, async t => {
+  const { engine } = await fixture(t);
+  await engine.connect('local');
+  const payload = Buffer.from('hello-dsh-sftp');
+  const up = await engine.uploadBytes('/', 'sample', payload.toString('base64'), false);
+  assert.equal(up.path, '/sample');
+  assert.equal(up.size, payload.length);
+  await assert.rejects(engine.uploadBytes('/', 'sample', payload.toString('base64'), false), /exists/);
+  const dl = await engine.downloadBytes('/sample');
+  assert.equal(dl.name, 'sample');
+  assert.equal(Buffer.from(dl.base64, 'base64').toString('utf8'), 'hello-dsh-sftp');
+  const listed = await engine.listDir('/');
+  assert.equal(listed.path, '/');
+  assert.ok(listed.entries.some(e => e.name === 'sample' && e.kind === 'file'));
 });

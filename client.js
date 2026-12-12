@@ -8,12 +8,13 @@ window.__ModuleLoader__.load({
     const ui = require('@deepseek-ai/dsh-client-ui-primitives');
     const {
       Button, Input, Checkbox, Switch, StateDot, Tag, MenuSurface, SegmentedTabs, Modal, useDismissOnOutsidePointer,
+      DisclosureRow, TerminalBlock, TextShimmer,
       IconSearchOutlineRegular, IconEyeOutlineRegular, IconEyeOffOutlineRegular,
       IconChevronDownOutlineRegular, IconChevronRightOutlineRegular, IconChevronLeftOutlineRegular,
       IconCheckOutlineRegular, IconCloseOutlineRegular, IconPlusOutlineRegular, IconRefreshOutlineRegular,
       IconEditOutlineRegular, IconShieldOutlineRegular, IconGaugeOutlineRegular, IconRightUpOutlineRegular,
       IconTrashOutlineRegular, IconSettingsOutlineRegular, IconLinkOutlineRegular, IconCopyOutlineRegular,
-      IconCodeOutlineRegular,
+      IconCodeOutlineRegular, IconUploadOutlineRegular, IconDownloadOutlineRegular,
     } = ui;
     const svgIcon = path => ({ size = 16 }) => h('svg', {
       width: size, height: size, viewBox: '0 0 24 24', fill: 'none',
@@ -24,6 +25,8 @@ window.__ModuleLoader__.load({
     const IconWindowOutlineRegular = ui.IconWindowOutlineRegular || svgIcon('M3 4h18v12H3zM12 16v4m-5 0h10');
     const IconWifiOutlineRegular = ui.IconWifiOutlineRegular || IconLinkOutlineRegular;
     const IconWifiOffOutlineRegular = ui.IconWifiOffOutlineRegular || IconCloseOutlineRegular;
+    const IconFolderFallback = svgIcon('M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z');
+    const IconFileFallback = svgIcon('M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5');
 
     const fields = ['Host', 'HostName', 'Port', 'User', 'IdentityFile', 'ProxyJump'];
     const hints = ['dev', 'dev.example.org', '22', 'ubuntu', '~/.ssh/id_ed25519', 'bastion'];
@@ -90,6 +93,53 @@ window.__ModuleLoader__.load({
       saveJson: ['保存配置', 'Save JSON'], jsonSaved: ['自定义指标配置已保存', 'Custom metrics saved'],
       invalidJson: ['JSON 格式无效，需要包含 key / label / command 的对象数组', 'Invalid JSON: expected an array of { key, label, command } objects'],
       findHost: ['查找机器', 'Find host'],
+      connModeLabel: ['连接模式', 'Connection mode'],
+      modeShared: ['复用', 'Shared'],
+      modeIsolated: ['独立', 'Isolated'],
+      modeInherit: ['跟随默认', 'Default'],
+      modeSharedLong: ['复用连接', 'Shared pool'],
+      modeIsolatedLong: ['独立连接', 'Isolated'],
+      modeDesc: ['复用模式共享底层 SSH 连接并隔离各会话输出预算；独立模式为每个对话建立专属连接，彻底隔离通道与生命周期。', 'Shared mode reuses one SSH transport with per-session output isolation; isolated mode gives every chat its own dedicated SSH connection.'],
+      standbyIdleLabel: ['备用回收', 'Standby idle'],
+      standbyNever: ['不自动回收', 'Never'],
+      standbyMin: ['分钟', 'min'],
+      hostMetaTitle: ['主机元信息与隔离策略', 'Agent metadata & isolation'],
+      hostNoteLabel: ['机器备注', 'Host note'],
+      hostNotePlaceholder: ['例如：内网编译机 / GPU 训练节点（供 Agent 选机参考）', 'e.g. Build server / GPU node (helps agent pick hosts)'],
+      defaultCwdLabel: ['默认远程目录', 'Default remote cwd'],
+      defaultCwdPlaceholder: ['例如：/srv/app 或 ~/workspace', 'e.g. /srv/app or ~/workspace'],
+      savePolicy: ['保存策略', 'Save policy'],
+      policySaved: ['主机策略已保存', 'Host policy saved'],
+      isolatedTag: ['独立', 'Isolated'],
+      sharedTag: ['复用', 'Shared'],
+      legendIsolated: ['独立直连', 'Isolated'],
+      jumpSession: ['跳转到该会话', 'Open conversation'],
+      copySshCmd: ['复制 ssh 命令', 'Copy ssh cmd'],
+      filesTab: ['远程文件', 'Files'],
+      filesOffline: ['请先连接此主机，再浏览远程文件。', 'Connect to this host to browse remote files.'],
+      parentDir: ['上级目录', 'Up'],
+      uploadFile: ['上传文件', 'Upload'],
+      downloadFile: ['下载', 'Download'],
+      emptyDir: ['此目录为空', 'Directory is empty'],
+      dropUploadHint: ['支持将本地文件拖拽到此处上传（单文件上限 8 MiB）', 'Drop a local file here to upload (up to 8 MiB)'],
+      overwriteTitle: ['覆盖远程文件', 'Overwrite remote file'],
+      overwriteConfirm: ['目标文件已存在，是否覆盖？', 'The target file already exists. Overwrite it?'],
+      uploadedOk: ['文件已上传', 'File uploaded'],
+      downloadedOk: ['已开始下载', 'Download started'],
+      fileTooLarge: ['文件超过 8 MiB 浏览器传输上限，请在对话中使用 ssh_upload 工具传输大文件。', 'File exceeds 8 MiB browser limit. Use ssh_upload in chat for larger files.'],
+      toolExecTitle: ['SSH 命令', 'SSH Exec'],
+      toolUploadTitle: ['SFTP 上传', 'SFTP Upload'],
+      toolDownloadTitle: ['SFTP 下载', 'SFTP Download'],
+      toolConnectTitle: ['SSH 连接', 'SSH Connect'],
+      toolStatusTitle: ['SSH 状态', 'SSH Status'],
+      toolOutputTitle: ['SSH 输出分页', 'SSH Output'],
+      toolRunning: ['执行中…', 'Running…'],
+      toolFailed: ['执行失败', 'Failed'],
+      toolDone: ['已完成', 'Done'],
+      toolNoOutput: ['（无输出）', '(no output)'],
+      toolCollapse: ['收起', 'Collapse'],
+      toolExpandRest: ['展开其余行', 'Show remaining lines'],
+      toolCopy: ['复制', 'Copy'],
     };
 
     const css = `
@@ -121,7 +171,7 @@ window.__ModuleLoader__.load({
 .sshDesk .hero-title{font-size:20px;line-height:28px;font-weight:600;margin:0;color:var(--dsw-alias-label-primary)}
 .sshDesk .hero-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;font:12px/1.5 ui-monospace,monospace;color:var(--sub)}
 .sshDesk .hero-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:2px}
-.sshDesk .desk-tabs{max-width:260px}
+.sshDesk .desk-tabs{max-width:340px}
 .sshDesk .source-link{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border:0;border-radius:6px;background:transparent;color:var(--sub);font:12px/1.4 ui-monospace,monospace;cursor:pointer;transition:background 80ms ease,color 80ms ease}
 .sshDesk .source-link:hover{background:var(--hover);color:var(--accent)}
 .sshDesk .code-view{max-height:calc(100dvh - 190px);overflow:auto;padding:8px 0;font:12px/1.65 ui-monospace,monospace;tab-size:4}
@@ -180,19 +230,32 @@ window.__ModuleLoader__.load({
 /* Topology Overview Map (Reference A + B fusion) */
 .sshDesk .overview-wrap{display:flex;flex-direction:column;min-height:0;height:100%;overflow:hidden}
 .sshDesk .overview-bar{width:100%;max-width:980px;margin:0 auto 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:0 8px}
-.sshDesk .overview-search{width:220px!important}
+.sshDesk .overview-search{width:210px!important}
+.sshDesk .overview-ctrl{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--sub)}
+.sshDesk .mode-pill-group{display:inline-flex;align-items:center;padding:2px;border-radius:8px;border:0.5px solid var(--edge);background:var(--dsw-alias-bg-layer-1)}
+.sshDesk .mode-pill{border:0;background:transparent;color:var(--sub);font:inherit;font-size:11.5px;padding:2px 8px;border-radius:6px;cursor:pointer;transition:background 80ms ease,color 80ms ease}
+.sshDesk .mode-pill:hover:not(:disabled){color:var(--dsw-alias-label-primary)}
+.sshDesk .mode-pill.on{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);font-weight:500}
+.sshDesk .idle-select{height:24px;padding:0 6px;border:0.5px solid var(--edge);border-radius:7px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:11.5px;outline:none;cursor:pointer}
+.sshDesk .idle-select:focus{border-color:var(--accent)}
 .sshDesk .overview-stat{font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums}
 .sshDesk .topo-scroll{flex:1 1 auto;min-height:0;overflow:auto;padding:18px 20px 28px;background-image:radial-gradient(color-mix(in srgb,var(--sub) 18%,transparent) 1px,transparent 1px);background-size:20px 20px}
 .sshDesk .topo-stage{position:relative;width:100%;max-width:980px;min-height:320px;margin:0 auto;display:grid;grid-template-columns:minmax(190px,250px) 120px minmax(260px,360px);justify-content:space-between;align-items:center;gap:16px;padding:10px 8px}
 .sshDesk .topo-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 .sshDesk .topo-edge{fill:none;stroke-linecap:round;transition:stroke-opacity 150ms ease,stroke-width 150ms ease}
 .sshDesk .topo-edge.active{stroke:var(--ok);stroke-width:2}
+.sshDesk .topo-edge.isolated{stroke:var(--accent);stroke-width:2;stroke-dasharray:6 3}
 .sshDesk .topo-edge.standby{stroke:var(--sub);stroke-width:1.5;stroke-opacity:.65}
 .sshDesk .topo-edge.offline{stroke:var(--edge);stroke-width:1.1;stroke-dasharray:4 4;stroke-opacity:.55}
 .sshDesk .topo-edge.error{stroke:var(--bad);stroke-width:1.6;stroke-dasharray:4 3}
-.sshDesk .topo-edge.connecting{stroke:var(--warn);stroke-width:1.8;stroke-dasharray:5 3}
+.sshDesk .topo-edge.connecting{stroke:var(--warn);stroke-width:1.8;stroke-dasharray:5 3;animation:sshFlowDash 1.1s linear infinite}
 .sshDesk .topo-edge.dim{stroke-opacity:.14}
 .sshDesk .topo-edge.lit{stroke-width:2.5;stroke-opacity:1}
+.sshDesk .topo-flow{fill:none;stroke:var(--ok);stroke-width:2.6;stroke-linecap:round;stroke-dasharray:10 18;stroke-opacity:.9;animation:sshFlowDash 1.1s linear infinite}
+.sshDesk .topo-flow.isolated{stroke:var(--accent)}
+.sshDesk .topo-pulse{fill:var(--ok);filter:drop-shadow(0 0 4px var(--ok))}
+.sshDesk .topo-pulse.isolated{fill:var(--accent);filter:drop-shadow(0 0 4px var(--accent))}
+@keyframes sshFlowDash{from{stroke-dashoffset:28}to{stroke-dashoffset:0}}
 .sshDesk .topo-col{position:relative;z-index:1;display:flex;flex-direction:column;gap:9px}
 .sshDesk .topo-col-label{font-size:11.5px;color:var(--sub);opacity:.78;font-weight:500;padding-left:4px;margin-bottom:2px}
 .sshDesk .topo-hub-col{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
@@ -202,6 +265,7 @@ window.__ModuleLoader__.load({
 .sshDesk .topo-node.offline{opacity:.68}.sshDesk .topo-node.offline:hover{opacity:1}
 .sshDesk .topo-node.clickable{cursor:pointer}.sshDesk .topo-node.clickable:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--edge));background:var(--dsw-alias-bg-layer-2)}
 .sshDesk .topo-node.active{border-color:color-mix(in srgb,var(--ok) 48%,var(--edge))}
+.sshDesk .topo-node.isolated{border-color:color-mix(in srgb,var(--accent) 52%,var(--edge))}
 .sshDesk .topo-node.standby{border-color:color-mix(in srgb,var(--accent) 38%,var(--edge))}
 .sshDesk .topo-node.error{border-color:color-mix(in srgb,var(--bad) 48%,var(--edge))}
 .sshDesk .topo-node-sub{display:block;font:11.5px/1.35 ui-monospace,monospace;color:var(--sub)}
@@ -209,8 +273,30 @@ window.__ModuleLoader__.load({
 .sshDesk .legend-item{display:inline-flex;align-items:center;gap:6px}
 .sshDesk .legend-line{display:inline-block;width:16px;height:0;border-top:2px solid var(--edge)}
 .sshDesk .legend-line.active{border-top-color:var(--ok)}
+.sshDesk .legend-line.isolated{border-top-style:dashed;border-top-color:var(--accent)}
 .sshDesk .legend-line.standby{border-top-color:var(--sub)}
 .sshDesk .legend-line.offline{border-top-style:dashed;border-top-color:var(--sub);opacity:.6}
+.sshDesk .sftp-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sshDesk .sftp-path{flex:1 1 260px}
+.sshDesk .sftp-drop{transition:border-color 120ms ease,background 120ms ease}
+.sshDesk .sftp-drop.over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--dsw-alias-bg-layer-1))}
+.sshDesk .sftp-list{display:flex;flex-direction:column;max-height:420px;overflow:auto}
+.sshDesk .sftp-row{display:grid;grid-template-columns:20px minmax(0,1fr) 82px 132px auto;align-items:center;gap:10px;padding:7px 12px;border-bottom:0.5px solid var(--edge);font-size:12.5px}
+.sshDesk .sftp-row:last-child{border-bottom:0}
+.sshDesk .sftp-row.dir{cursor:pointer}.sshDesk .sftp-row.dir:hover{background:var(--hover)}
+.sshDesk .sftp-name{font-family:ui-monospace,monospace;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sshDesk .sftp-meta{font-size:11.5px;color:var(--sub);font-variant-numeric:tabular-nums;text-align:right}
+.sshDesk .policy-divider{border-top:0.5px solid var(--edge);margin:2px 0}
+.sshDesk .sess-link{border:0;background:transparent;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.sshDesk .sess-link:hover{color:var(--accent);text-decoration:underline}
+.sshTool-sep{display:inline-block;width:1px;height:10px;margin:0 6px;background:var(--dsw-alias-border-l2,rgba(128,128,128,.35));vertical-align:middle}
+.sshTool-host{display:inline-flex;align-items:center;padding:0 6px;height:18px;border-radius:5px;margin-right:6px;font:11px/18px ui-monospace,monospace;background:color-mix(in srgb,var(--dsw-alias-link,#3b82f6) 14%,transparent);color:var(--dsw-alias-link,#3b82f6);vertical-align:middle}
+.sshTool-summary{font-family:ui-monospace,monospace;font-size:12px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:440px;display:inline-block;vertical-align:middle}
+.sshTool-summary.is-err{color:var(--dsw-alias-state-error-primary)}
+.sshTool-meta{margin-left:6px;font:11px/16px ui-monospace,monospace;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}
+.sshTool-exit{margin-left:6px;padding:0 5px;border-radius:4px;font:11px/16px ui-monospace,monospace;background:color-mix(in srgb,var(--dsw-alias-state-error-primary,#ef4444) 16%,transparent);color:var(--dsw-alias-state-error-primary,#ef4444)}
+.sshTool-body{padding:6px 0 4px 22px}
+.sshTool-pre{margin:0;padding:10px 12px;border-radius:var(--dsw-radius-md,8px);border:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);font:12px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;color:var(--dsw-alias-label-primary)}
 @container(max-width:740px){.sshDesk .cols{grid-template-columns:100%;grid-template-rows:auto minmax(0,1fr)}.sshDesk .hosts{padding:8px;border-right:none;border-bottom:0.5px solid var(--edge);gap:6px}.sshDesk .hosts .scroll{display:flex;gap:6px}.sshDesk .host-btn{width:auto;max-width:160px;flex:none;padding:5px 8px}.sshDesk .host-btn .host-sub{display:none}.sshDesk .detail-pane{padding:14px}.sshDesk .grid-primary,.sshDesk .grid-secondary,.sshDesk .metrics-summary,.sshDesk .gauge-grid{grid-template-columns:1fr}.sshDesk .field-code{display:none}.sshDesk .bar{display:flex;flex-wrap:wrap;justify-content:space-between;padding:8px 10px}.sshDesk .topo-stage{grid-template-columns:1fr;gap:20px}.sshDesk .topo-svg{display:none}}
 /* Composer Switcher */
 .dss-trigger-wrap{display:inline-flex;min-width:0}
@@ -922,19 +1008,21 @@ window.__ModuleLoader__.load({
                     vault && h('small', null, t('binding')))));
         }
 
-        function OverviewMap({ overview, filter, setFilter, sourceAgentId, busy, t, onOpenHost, onConnectHost, onDisconnectHost, onDisconnectSession }) {
+        function OverviewMap({ overview, filter, setFilter, sourceAgentId, busy, t, onOpenHost, onOpenSession, onConnectHost, onDisconnectHost, onDisconnectSession, onChangeGlobalPolicy }) {
           const stageRef = useRef(null), hubRef = useRef(null);
           const sessRefs = useRef(new Map()), hostRefs = useRef(new Map());
           const [edges, setEdges] = useState([]), [hoverKey, setHoverKey] = useState(null);
 
           const hosts = (overview?.hosts || []).filter(x =>
-            [x.alias, x.fields?.HostName, x.fields?.User].some(v => String(v || '').toLowerCase().includes(filter.trim().toLowerCase())));
+            [x.alias, x.fields?.HostName, x.fields?.User, x.note].some(v => String(v || '').toLowerCase().includes(filter.trim().toLowerCase())));
           const sessions = overview?.sessions || [];
           const visibleSessionNodes = sessions.length
             ? sessions
             : [{ agentId: '__local__', alias: '', status: 'idle', activeChannels: 0, placeholder: true }];
-          const anyLive = (overview?.hosts || []).some(x => x.connected);
+          const anyPooledLive = (overview?.hosts || []).some(x => x.connected && (x.standby || x.sessions.some(s => !s.isolated)));
           const connectedCount = (overview?.hosts || []).filter(x => x.connected).length;
+          const globalMode = overview?.connectionMode || 'shared';
+          const idleMin = overview?.standbyIdleMin ?? 15;
 
           const recompute = useCallback(() => {
             const stage = stageRef.current, hub = hubRef.current;
@@ -948,9 +1036,23 @@ window.__ModuleLoader__.load({
               if (!el) continue;
               const r = el.getBoundingClientRect();
               const x1 = r.right - sr.left, y1 = r.top - sr.top + r.height / 2;
+              const flowing = s.status === 'connected' && (s.activeChannels || 0) > 0;
+              if (!s.placeholder && s.isolated) {
+                const targetEl = hostRefs.current.get(s.alias);
+                if (targetEl) {
+                  const tr = targetEl.getBoundingClientRect();
+                  const x2 = tr.left - sr.left, y2 = tr.top - sr.top + tr.height / 2;
+                  const midX = (x1 + x2) / 2;
+                  // Arch slightly above or below the hub so isolated direct routes read distinctly.
+                  const archY = Math.min(y1, y2) <= hy ? Math.min(y1, y2) - 44 : Math.max(y1, y2) + 44;
+                  const cls = s.status === 'connected' ? 'isolated' : s.status === 'connecting' ? 'connecting' : s.status === 'error' ? 'error' : 'offline';
+                  next.push({ id: 'iso:' + s.agentId, host: s.alias, session: s.agentId, cls, isolated: true, flowing, d: `M ${x1} ${y1} Q ${midX} ${archY}, ${x2} ${y2}` });
+                  continue;
+                }
+              }
               const cx = (x1 + hxL) / 2;
               const cls = s.placeholder ? 'offline' : s.status === 'connected' ? 'active' : s.status === 'connecting' ? 'connecting' : s.status === 'error' ? 'error' : 'offline';
-              next.push({ id: 's:' + s.agentId, host: s.alias, session: s.agentId, cls, d: `M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${hy}, ${hxL} ${hy}` });
+              next.push({ id: 's:' + s.agentId, host: s.alias, session: s.agentId, cls, isolated: false, flowing, d: `M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${hy}, ${hxL} ${hy}` });
             }
             for (const host of hosts) {
               const el = hostRefs.current.get(host.alias);
@@ -958,10 +1060,17 @@ window.__ModuleLoader__.load({
               const r = el.getBoundingClientRect();
               const x2 = r.left - sr.left, y2 = r.top - sr.top + r.height / 2;
               const cx = (hxR + x2) / 2;
-              next.push({ id: 'h:' + host.alias, host: host.alias, cls: host.poolState, d: `M ${hxR} ${hy} C ${cx} ${hy}, ${cx} ${y2}, ${x2} ${y2}` });
+              const hasPooledSession = host.sessions.some(s => !s.isolated && s.status === 'connected');
+              const pooledActive = hasPooledSession || host.standby;
+              const cls = host.poolState === 'active' && !pooledActive ? 'offline' : host.poolState;
+              const flowing = hasPooledSession && host.sessions.some(s => !s.isolated && (s.activeChannels || 0) > 0);
+              next.push({ id: 'h:' + host.alias, host: host.alias, cls, isolated: false, flowing, d: `M ${hxR} ${hy} C ${cx} ${hy}, ${cx} ${y2}, ${x2} ${y2}` });
             }
             setEdges(next);
-          }, [hosts.map(x => x.alias + ':' + x.poolState).join(','), visibleSessionNodes.map(x => x.agentId + ':' + x.status).join(',')]);
+          }, [
+            hosts.map(x => `${x.alias}:${x.poolState}:${x.activeChannels}:${x.isolatedCount}`).join(','),
+            visibleSessionNodes.map(x => `${x.agentId}:${x.status}:${x.isolated ? 1 : 0}:${x.activeChannels}`).join(','),
+          ]);
 
           useLayoutEffect(() => {
             recompute();
@@ -984,6 +1093,31 @@ window.__ModuleLoader__.load({
                   className: 'overview-search', icon: h(IconSearchOutlineRegular, { size: 14 }),
                   onChange: e => setFilter(e.target.value),
                 }),
+                h('div', { className: 'overview-ctrl', title: t('modeDesc') },
+                  h('span', null, t('connModeLabel')),
+                  h('div', { className: 'mode-pill-group', role: 'group', 'aria-label': t('connModeLabel') },
+                    h('button', {
+                      type: 'button', disabled: !!busy,
+                      className: 'mode-pill' + (globalMode === 'shared' ? ' on' : ''),
+                      onClick: () => globalMode !== 'shared' && onChangeGlobalPolicy({ connectionMode: 'shared' }),
+                    }, t('modeShared')),
+                    h('button', {
+                      type: 'button', disabled: !!busy,
+                      className: 'mode-pill' + (globalMode === 'isolated' ? ' on' : ''),
+                      onClick: () => globalMode !== 'isolated' && onChangeGlobalPolicy({ connectionMode: 'isolated' }),
+                    }, t('modeIsolated')))),
+                h('label', { className: 'overview-ctrl' },
+                  h('span', null, t('standbyIdleLabel')),
+                  h('select', {
+                    className: 'idle-select', value: String(idleMin), disabled: !!busy,
+                    'aria-label': t('standbyIdleLabel'),
+                    onChange: e => onChangeGlobalPolicy({ standbyIdleMin: Number(e.target.value) }),
+                  },
+                  h('option', { value: '0' }, t('standbyNever')),
+                  h('option', { value: '5' }, `5 ${t('standbyMin')}`),
+                  h('option', { value: '15' }, `15 ${t('standbyMin')}`),
+                  h('option', { value: '30' }, `30 ${t('standbyMin')}`),
+                  h('option', { value: '60' }, `60 ${t('standbyMin')}`))),
                 h('span', { className: 'grow' }),
                 h('span', { className: 'overview-stat' },
                   `${connectedCount}/${overview?.hosts?.length || 0} ${t('connected')} · ${sessions.length} ${t('sessionBadge')}`)),
@@ -992,36 +1126,52 @@ window.__ModuleLoader__.load({
                   edges.map(edge => {
                     const lit = hoverKey && (edge.host === hoverKey.host || (hoverKey.session && edge.session === hoverKey.session));
                     const dim = hoverKey && !lit;
-                    return h('path', {
-                      key: edge.id, d: edge.d,
-                      className: `topo-edge ${edge.cls}${lit ? ' lit' : ''}${dim ? ' dim' : ''}`,
-                    });
+                    return h(Fragment, { key: edge.id },
+                      h('path', {
+                        d: edge.d,
+                        className: `topo-edge ${edge.cls}${lit ? ' lit' : ''}${dim ? ' dim' : ''}`,
+                      }),
+                      edge.flowing && !dim && h('path', {
+                        d: edge.d,
+                        className: 'topo-flow' + (edge.isolated ? ' isolated' : ''),
+                      }),
+                      edge.flowing && !dim && h('circle', {
+                        r: 3.2,
+                        className: 'topo-pulse' + (edge.isolated ? ' isolated' : ''),
+                      }, h('animateMotion', { dur: '1.35s', repeatCount: 'indefinite', path: edge.d })));
                   })),
                 h('div', { className: 'topo-col' },
                   h('div', { className: 'topo-col-label' }, t('topoApp')),
                   visibleSessionNodes.map(s => {
                     const label = s.placeholder ? t('thisDevice') : sessionDisplayName(s, sourceAgentId, t);
+                    const canJump = !s.placeholder && !!s.sessionId && typeof ctx.uiWorkspace?.openSession === 'function';
+                    const nodeCls = 'topo-node'
+                      + (canJump ? ' clickable' : '')
+                      + (s.placeholder ? ' offline' : s.status === 'connected' ? (s.isolated ? ' isolated' : ' active') : s.status === 'error' ? ' error' : '');
                     return h('div', {
                       key: s.agentId,
                       ref: el => { if (el) sessRefs.current.set(s.agentId, el); else sessRefs.current.delete(s.agentId); },
-                      className: 'topo-node' + (s.status === 'connected' ? ' active' : s.status === 'error' ? ' error' : s.placeholder ? ' offline' : ''),
+                      className: nodeCls,
+                      title: canJump ? `${label} · ${t('jumpSession')}` : label,
                       onPointerEnter: () => !s.placeholder && setHoverKey({ session: s.agentId, host: s.alias }),
                       onPointerLeave: () => setHoverKey(null),
+                      onClick: () => { if (canJump) onOpenSession(s); },
                     },
                     h('span', { className: 'lead' }, s.placeholder ? h(IconWindowOutlineRegular, { size: 15 }) : h(StateDot, { state: dotState(s.status, null, ''), size: 8 })),
                     h('div', { className: 'grow cut' },
                       h('div', { className: 'row', style: { gap: 6 } },
-                        h('strong', { className: 'cut', style: { fontSize: 13 }, title: label }, label)),
+                        h('strong', { className: 'cut', style: { fontSize: 13 } }, label),
+                        !s.placeholder && s.isolated && h(Tag, { tone: 'info' }, t('isolatedTag'))),
                       !s.placeholder && h('span', { className: 'topo-node-sub cut' }, `→ ${s.alias}${s.activeChannels ? ' · ' + t('channels') + ' ' + s.activeChannels : ''}`)),
                     !s.placeholder && h(Button, {
                       variant: 'ghost', size: 'sm', className: 'icon-only', disabled: !!busy,
                       title: t('disconnect'), 'aria-label': t('disconnect'),
                       icon: h(IconCloseOutlineRegular, { size: 13 }),
-                      onClick: () => onDisconnectSession(s),
+                      onClick: e => { e.stopPropagation(); onDisconnectSession(s); },
                     }));
                   })),
                 h('div', { className: 'topo-hub-col' },
-                  h('div', { ref: hubRef, className: 'topo-hub' + (anyLive ? ' live' : '') },
+                  h('div', { ref: hubRef, className: 'topo-hub' + (anyPooledLive ? ' live' : '') },
                     h(IconTerminalOutlineRegular, { size: 22 })),
                   h('small', null, t('topoHub'))),
                 h('div', { className: 'topo-col' },
@@ -1041,6 +1191,7 @@ window.__ModuleLoader__.load({
                       key: host.alias,
                       ref: el => { if (el) hostRefs.current.set(host.alias, el); else hostRefs.current.delete(host.alias); },
                       className: `topo-node clickable ${host.poolState}`,
+                      title: host.note ? `${host.alias} — ${host.note}` : host.alias,
                       onPointerEnter: () => setHoverKey({ host: host.alias }),
                       onPointerLeave: () => setHoverKey(null),
                       onClick: () => onOpenHost(host.alias),
@@ -1050,8 +1201,9 @@ window.__ModuleLoader__.load({
                       h('div', { className: 'row', style: { gap: 6 } },
                         h('strong', { className: 'cut', style: { fontSize: 13 } }, host.alias),
                         stateTag,
+                        host.effectiveConnectionMode === 'isolated' && h(Tag, { tone: 'info' }, t('isolatedTag')),
                         host.autoConnect && h(Tag, { tone: 'outline' }, t('autoTag'))),
-                      h('span', { className: 'topo-node-sub cut' }, sub)),
+                      h('span', { className: 'topo-node-sub cut' }, host.note ? `${sub} · ${host.note}` : sub)),
                     host.connected
                       ? h(Button, {
                         variant: 'ghost', size: 'sm', className: 'icon-only', disabled: !!busy,
@@ -1068,6 +1220,7 @@ window.__ModuleLoader__.load({
                   })))),
             h('div', { className: 'topo-legend' },
               h('span', { className: 'legend-item' }, h('span', { className: 'legend-line active' }), t('stateActive')),
+              h('span', { className: 'legend-item' }, h('span', { className: 'legend-line isolated' }), t('legendIsolated')),
               h('span', { className: 'legend-item' }, h('span', { className: 'legend-line standby' }), t('stateStandby')),
               h('span', { className: 'legend-item' }, h('span', { className: 'legend-line offline' }), t('stateOffline')),
               h('span', { className: 'grow' }),
@@ -1088,19 +1241,39 @@ window.__ModuleLoader__.load({
           const [page, setPage] = useState('config'), [focusAuth, setFocusAuth] = useState(false), [sample, setSample] = useState(null);
           const [busy, setBusy] = useState(''), [failure, setFailure] = useState(''), [notice, setNotice] = useState('');
           const [showCustomJson, setShowCustomJson] = useState(false), [jsonDraft, setJsonDraft] = useState('[]');
+          const [policyDraft, setPolicyDraft] = useState({ connectionMode: 'inherit', note: '', defaultCwd: '' });
+          const [copiedCmd, setCopiedCmd] = useState(false);
+          const [sftpState, setSftpState] = useState({ path: '', input: '', parent: '', entries: [], truncated: false, loadedFor: '' });
+          const [dragOver, setDragOver] = useState(false);
+          const fileInputRef = useRef(null);
           const [askConfirm, confirmDialog] = useConfirm(t);
 
-          const hosts = overview?.hosts || (config?.hosts || []).map(x => ({ ...x, poolState: 'offline', connected: false, autoConnect: false, sessions: [] }));
+          const hosts = overview?.hosts || (config?.hosts || []).map(x => ({ ...x, poolState: 'offline', connected: false, autoConnect: false, connectionMode: 'inherit', effectiveConnectionMode: 'shared', note: '', defaultCwd: '', sessions: [] }));
           const entry = hosts.find(x => x.alias === alias);
           const connected = !!entry?.connected;
           const [challenge, setChallenge] = useState(null);
           const attempt = useRef(null);
           const dirty = Object.keys(draft).some(k => draft[k].trim() !== String(k === 'Host' ? alias : entry?.fields?.[k] ?? '').trim());
+          const policyDirty = !!alias && !!entry && (
+            policyDraft.connectionMode !== (entry.connectionMode || 'inherit') ||
+            policyDraft.note.trim() !== (entry.note || '') ||
+            policyDraft.defaultCwd.trim() !== (entry.defaultCwd || '')
+          );
           const editable = !!config && !config.unavailable && (!alias || entry?.editable === true);
-          const match = hosts.filter(x => [x.alias, x.fields?.HostName, x.fields?.User].some(v => String(v || '').toLowerCase().includes(filter.trim().toLowerCase())));
+          const match = hosts.filter(x => [x.alias, x.fields?.HostName, x.fields?.User, x.note].some(v => String(v || '').toLowerCase().includes(filter.trim().toLowerCase())));
+
+          useEffect(() => {
+            if (!entry) return;
+            setPolicyDraft({
+              connectionMode: entry.connectionMode || 'inherit',
+              note: entry.note || '',
+              defaultCwd: entry.defaultCwd || '',
+            });
+          }, [alias, entry?.connectionMode, entry?.note, entry?.defaultCwd]);
 
           function choose(name, targetPage = 'config') {
             setAlias(name); setDraft({}); setPreview(null); setSample(null); autoSampleKey.current = '';
+            setSftpState({ path: '', input: '', parent: '', entries: [], truncated: false, loadedFor: '' });
             setPage(targetPage); setFocusAuth(false); setFailure(''); setNotice('');
           }
           async function guardDiscard(fn) {
@@ -1158,15 +1331,17 @@ window.__ModuleLoader__.load({
             return () => clearTimeout(timer);
           }, [focusAuth, page, view, alias]);
 
-          // Keep Overview and List connection states synced with live chat sessions.
+          // Keep Overview and List synced with live chat sessions (faster cadence while channels/handshakes are active).
+          const hasTraffic = !!(overview?.hosts || []).some(h => h.poolState === 'connecting' || (h.activeChannels || 0) > 0);
           useEffect(() => {
             if (busy) return;
             let live = true;
+            const intervalMs = hasTraffic ? 2500 : 7000;
             const timer = setInterval(() => {
               if (!document.hidden) manage('overview', {}).then(ov => { if (live) setOverview(ov); }, () => {});
-            }, 6000);
+            }, intervalMs);
             return () => { live = false; clearInterval(timer); };
-          }, [busy, manage]);
+          }, [busy, manage, hasTraffic]);
 
           // Auto-sample when opening Metrics tab for any already-connected host (active session or standby pool).
           useEffect(() => {
@@ -1176,6 +1351,13 @@ window.__ModuleLoader__.load({
             autoSampleKey.current = key;
             stats();
           }, [view, page, alias, connected, busy, entry?.poolState]);
+
+          // Auto-list directory when opening Files tab for a connected host.
+          useEffect(() => {
+            if (view !== 'list' || page !== 'files' || !alias || !connected || busy) return;
+            if (sftpState.loadedFor === alias) return;
+            void loadDir(entry?.defaultCwd || '.');
+          }, [view, page, alias, connected, busy, sftpState.loadedFor, entry?.defaultCwd]);
 
           function connection(action, targetAlias, password, save = false, extra = {}) {
             if (busy || attempt.current) return;
@@ -1302,6 +1484,100 @@ window.__ModuleLoader__.load({
               return () => setOverview(ov);
             });
           }
+          function saveHostMetaPolicy() {
+            if (!alias || busy) return;
+            run('policy', async () => {
+              const ov = await manage('policy', {
+                alias,
+                connectionMode: policyDraft.connectionMode,
+                note: policyDraft.note.trim(),
+                defaultCwd: policyDraft.defaultCwd.trim(),
+              });
+              return () => { setOverview(ov); setNotice(t('policySaved')); };
+            });
+          }
+          function changeGlobalPolicy(patch) {
+            if (busy) return;
+            run('globalPolicy', async () => {
+              const ov = await manage('globalPolicy', patch);
+              return () => setOverview(ov);
+            });
+          }
+          function openSession(sessObj) {
+            if (!sessObj?.sessionId || typeof ctx.uiWorkspace?.openSession !== 'function') return;
+            void guardDiscard(() => ctx.uiWorkspace.openSession(sessObj.sessionId));
+          }
+          function copySshCommand() {
+            if (!alias || !navigator.clipboard?.writeText) return;
+            void navigator.clipboard.writeText(`ssh ${alias}`).then(() => {
+              setCopiedCmd(true);
+              setTimeout(() => setCopiedCmd(false), 1800);
+            }).catch(() => {});
+          }
+          function loadDir(targetPath) {
+            if (!alias) return;
+            return run('sftp', async () => {
+              const data = await manage('listDir', { alias, path: targetPath || '.', ...(sourceAgentId ? { agentId: sourceAgentId } : {}) });
+              return () => setSftpState({
+                path: data.path, input: data.path, parent: data.parent || '',
+                entries: data.entries || [], truncated: !!data.truncated, loadedFor: alias,
+              });
+            });
+          }
+          function downloadRemote(item) {
+            if (!alias || !sftpState.path || busy) return;
+            const fullPath = sftpState.path === '/' ? `/${item.name}` : `${sftpState.path}/${item.name}`;
+            run('sftp', async () => {
+              const res = await manage('downloadFile', { alias, path: fullPath, ...(sourceAgentId ? { agentId: sourceAgentId } : {}) });
+              return () => {
+                const raw = atob(res.base64);
+                const bytes = new Uint8Array(raw.length);
+                for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+                const url = URL.createObjectURL(new Blob([bytes]));
+                const a = document.createElement('a');
+                a.href = url; a.download = res.name || item.name;
+                document.body.appendChild(a); a.click(); a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 5000);
+                setNotice(`${t('downloadedOk')}: ${res.name}`);
+              };
+            });
+          }
+          async function uploadLocalFile(fileObj) {
+            if (!fileObj || !alias || busy) return;
+            if (fileObj.size > 8 * 1024 * 1024) { setFailure(t('fileTooLarge')); return; }
+            const exists = sftpState.entries.some(e => e.name === fileObj.name);
+            let overwrite = false;
+            if (exists) {
+              overwrite = await askConfirm({
+                title: t('overwriteTitle'),
+                description: `${fileObj.name}\n${t('overwriteConfirm')}`,
+                confirmLabel: t('confirmAction'),
+              });
+              if (!overwrite) return;
+            }
+            const buf = await fileObj.arrayBuffer();
+            const bytes = new Uint8Array(buf);
+            let bin = '';
+            for (let i = 0; i < bytes.length; i += 0x8000) {
+              bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+            }
+            const base64 = btoa(bin);
+            const targetDir = sftpState.path || entry?.defaultCwd || '.';
+            run('sftp', async () => {
+              const up = await manage('uploadFile', {
+                alias, dir: targetDir, name: fileObj.name, base64, overwrite,
+                ...(sourceAgentId ? { agentId: sourceAgentId } : {}),
+              });
+              const data = await manage('listDir', { alias, path: targetDir, ...(sourceAgentId ? { agentId: sourceAgentId } : {}) });
+              return () => {
+                setSftpState({
+                  path: data.path, input: data.path, parent: data.parent || '',
+                  entries: data.entries || [], truncated: !!data.truncated, loadedFor: alias,
+                });
+                setNotice(`${t('uploadedOk')}: ${up.path}`);
+              };
+            });
+          }
           function saveCustomMetrics() {
             let parsed;
             try { parsed = JSON.parse(jsonDraft); }
@@ -1354,9 +1630,14 @@ window.__ModuleLoader__.load({
             { value: 'overview', label: t('viewOverview'), id: 'sshView-overview', panelId: 'sshViewPanel-overview' },
             { value: 'list', label: t('viewList'), id: 'sshView-list', panelId: 'sshViewPanel-list' },
           ];
-          const tabKeys = alias ? ['config', 'metrics'] : [];
+          const tabKeys = alias ? ['config', 'metrics', 'files'] : [];
           const activePage = tabKeys.includes(page) ? page : 'config';
-          const tabItems = tabKeys.map(k => ({ value: k, label: t(k === 'config' ? 'settings' : k), id: 'sshDeskTab-' + k, panelId: 'sshDeskPanel-' + k }));
+          const tabItems = tabKeys.map(k => ({
+            value: k,
+            label: t(k === 'config' ? 'settings' : k === 'files' ? 'filesTab' : k),
+            id: 'sshDeskTab-' + k,
+            panelId: 'sshDeskPanel-' + k,
+          }));
 
           function fieldInput(key, idx) {
             const readOnly = !editable;
@@ -1417,19 +1698,63 @@ window.__ModuleLoader__.load({
                       ? h(Button, { variant: 'primary', size: 'sm', disabled: !!busy, onClick: save }, t('save'))
                       : h(Button, { type: 'submit', form: 'sshDeskForm', variant: 'primary', size: 'sm', disabled: !!busy || !dirty }, t('preview'))))),
               alias && !entry?.missing && h('div', { className: 'desk-card' },
+                h('div', { className: 'card-head' },
+                  h(IconSettingsOutlineRegular, { size: 15 }),
+                  h('span', { className: 'card-title' }, t('hostMetaTitle')),
+                  entry?.autoConnect && h(Tag, { tone: 'success' }, t('autoTag')),
+                  h(Tag, { tone: entry?.effectiveConnectionMode === 'isolated' ? 'info' : 'neutral' },
+                    t(entry?.effectiveConnectionMode === 'isolated' ? 'modeIsolatedLong' : 'modeSharedLong'))),
                 h('div', { className: 'card-body' },
                   h('div', { className: 'policy-row' },
                     h('div', { className: 'grow' },
-                      h('div', { className: 'row', style: { gap: 8 } },
-                        h('span', { className: 'card-title' }, t('autoConnectTitle')),
-                        entry?.autoConnect && h(Tag, { tone: 'success' }, t('autoTag'))),
-                      h('small', { style: { marginTop: 4 } }, t('autoConnectDesc'))),
+                      h('div', { className: 'card-title', style: { fontSize: 13 } }, t('autoConnectTitle')),
+                      h('small', { style: { marginTop: 3 } }, t('autoConnectDesc'))),
                     h(Switch, {
                       checked: !!entry?.autoConnect,
                       disabled: !!busy,
                       label: t('autoConnectTitle'),
                       onChange: toggleAutoConnect,
-                    })))),
+                    })),
+                  h('div', { className: 'policy-divider' }),
+                  h('div', { className: 'policy-row' },
+                    h('div', { className: 'grow' },
+                      h('div', { className: 'card-title', style: { fontSize: 13 } }, t('connModeLabel')),
+                      h('small', { style: { marginTop: 3 } }, t('modeDesc'))),
+                    h('div', { className: 'mode-pill-group', role: 'group', 'aria-label': t('connModeLabel') },
+                      ['inherit', 'shared', 'isolated'].map(modeVal => h('button', {
+                        key: modeVal, type: 'button', disabled: !!busy,
+                        className: 'mode-pill' + (policyDraft.connectionMode === modeVal ? ' on' : ''),
+                        onClick: () => setPolicyDraft(d => ({ ...d, connectionMode: modeVal })),
+                      }, modeVal === 'inherit'
+                        ? `${t('modeInherit')} (${t(overview?.connectionMode === 'isolated' ? 'modeIsolated' : 'modeShared')})`
+                        : t(modeVal === 'isolated' ? 'modeIsolated' : 'modeShared'))))),
+                  h('div', { className: 'grid-secondary' },
+                    h('label', { className: 'field' },
+                      h('span', { className: 'field-head' }, h('span', null, t('hostNoteLabel'))),
+                      h(Input, {
+                        className: 'full-input', disabled: !!busy, value: policyDraft.note,
+                        placeholder: t('hostNotePlaceholder'), maxLength: 160,
+                        onChange: e => setPolicyDraft(d => ({ ...d, note: e.target.value })),
+                      })),
+                    h('label', { className: 'field' },
+                      h('span', { className: 'field-head' }, h('span', null, t('defaultCwdLabel'))),
+                      h(Input, {
+                        className: 'full-input', disabled: !!busy, value: policyDraft.defaultCwd,
+                        placeholder: t('defaultCwdPlaceholder'), maxLength: 512, spellCheck: false,
+                        onChange: e => setPolicyDraft(d => ({ ...d, defaultCwd: e.target.value })),
+                      })))),
+                policyDirty && h('div', { className: 'card-foot' },
+                  h('small', null, t('unsaved')),
+                  h('div', { className: 'row' },
+                    h(Button, {
+                      variant: 'outline', size: 'sm', disabled: !!busy,
+                      onClick: () => setPolicyDraft({
+                        connectionMode: entry?.connectionMode || 'inherit',
+                        note: entry?.note || '',
+                        defaultCwd: entry?.defaultCwd || '',
+                      }),
+                    }, t('undo')),
+                    h(Button, { variant: 'primary', size: 'sm', disabled: !!busy, onClick: saveHostMetaPolicy }, t('savePolicy'))))),
               alias && (hostSessions.length > 0 || entry?.poolState === 'standby') && h('div', { className: 'desk-card' },
                 h('div', { className: 'card-head' },
                   h(IconLinkOutlineRegular, { size: 15 }),
@@ -1444,14 +1769,21 @@ window.__ModuleLoader__.load({
                 h('div', { className: 'card-body' },
                   !hostSessions.length
                     ? h('small', null, t('standbyHint'))
-                    : hostSessions.map(s => h('div', { key: s.agentId, className: 'sess-item' },
-                      h(StateDot, { state: dotState(s.status, null, ''), size: 8 }),
-                      h('span', { className: 'sess-id grow cut', title: sessionDisplayName(s, sourceAgentId, t) }, sessionDisplayName(s, sourceAgentId, t)),
-                      h(Tag, { tone: 'neutral' }, `${t('channels')} ${s.activeChannels || 0}`),
-                      h(Button, {
-                        variant: 'outline', size: 'sm', disabled: !!busy,
-                        onClick: () => void confirmDisconnectSession(s),
-                      }, t('disconnect')))))),
+                    : hostSessions.map(s => {
+                      const label = sessionDisplayName(s, sourceAgentId, t);
+                      const canJump = !!s.sessionId && typeof ctx.uiWorkspace?.openSession === 'function';
+                      return h('div', { key: s.agentId, className: 'sess-item' },
+                        h(StateDot, { state: dotState(s.status, null, ''), size: 8 }),
+                        canJump
+                          ? h('button', { type: 'button', className: 'sess-link sess-id grow cut', title: `${label} · ${t('jumpSession')}`, onClick: () => openSession(s) }, label)
+                          : h('span', { className: 'sess-id grow cut', title: label }, label),
+                        h(Tag, { tone: s.isolated ? 'info' : 'neutral' }, t(s.isolated ? 'isolatedTag' : 'sharedTag')),
+                        h(Tag, { tone: 'neutral' }, `${t('channels')} ${s.activeChannels || 0}`),
+                        h(Button, {
+                          variant: 'outline', size: 'sm', disabled: !!busy,
+                          onClick: () => void confirmDisconnectSession(s),
+                        }, t('disconnect')));
+                    }))),
               alias && !entry?.missing && h(Credentials, {
                 key: alias + changed, alias, t, changed, vault: overview?.vault, busy: !!busy, dirty, askConfirm,
                 highlight: focusAuth, cardRef: credCardRef,
@@ -1513,6 +1845,99 @@ window.__ModuleLoader__.load({
                   h('div', { className: 'row' },
                     space,
                     h(Button, { variant: 'primary', size: 'sm', disabled: !!busy, onClick: saveCustomMetrics }, t('saveJson'))))));
+          }
+
+          function formatBytes(n) {
+            if (!Number.isFinite(n) || n < 0) return '—';
+            if (n < 1024) return `${n} B`;
+            if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+            return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+          }
+
+          function renderFiles() {
+            return h('div', {
+              className: 'desk-card sftp-drop' + (dragOver ? ' over' : ''),
+              onDragOver: e => { if (connected) { e.preventDefault(); setDragOver(true); } },
+              onDragLeave: () => setDragOver(false),
+              onDrop: e => {
+                e.preventDefault();
+                setDragOver(false);
+                if (!connected || busy) return;
+                const fileObj = e.dataTransfer?.files?.[0];
+                if (fileObj) void uploadLocalFile(fileObj);
+              },
+            },
+            h('div', { className: 'card-head' },
+              h(IconFolderFallback, { size: 15 }),
+              h('span', { className: 'card-title' }, t('filesTab')),
+              sftpState.path && h(Tag, { tone: 'neutral' }, `${sftpState.entries.length}${sftpState.truncated ? '+' : ''}`),
+              space,
+              connected && h('input', {
+                ref: fileInputRef, type: 'file', style: { display: 'none' },
+                onChange: e => {
+                  const f = e.target.files?.[0];
+                  e.target.value = '';
+                  if (f) void uploadLocalFile(f);
+                },
+              }),
+              connected && h(Button, {
+                variant: 'outline', size: 'sm', disabled: !!busy,
+                icon: h(IconUploadOutlineRegular, { size: 13 }),
+                onClick: () => fileInputRef.current?.click(),
+              }, t('uploadFile')),
+              connected && h(Button, {
+                variant: 'ghost', size: 'sm', className: 'icon-only', disabled: !!busy,
+                title: t('swRefresh'), 'aria-label': t('swRefresh'),
+                icon: h(IconRefreshOutlineRegular, { size: 14 }),
+                onClick: () => void loadDir(sftpState.path || entry?.defaultCwd || '.'),
+              })),
+            !connected
+              ? h('div', { className: 'empty-card' },
+                h(IconFolderFallback, { size: 22 }),
+                h('div', null, t('filesOffline')),
+                h(Button, { variant: 'primary', size: 'sm', disabled: !!busy || dirty, onClick: () => connection('connect', alias) }, t('connectNow')))
+              : h(Fragment, null,
+                h('div', { className: 'card-body', style: { paddingBottom: 10 } },
+                  h('form', {
+                    className: 'sftp-bar',
+                    onSubmit: e => { e.preventDefault(); void loadDir(sftpState.input.trim() || '.'); },
+                  },
+                  h(Button, {
+                    variant: 'outline', size: 'sm', disabled: !!busy || !sftpState.parent,
+                    icon: h(IconChevronLeftOutlineRegular, { size: 13 }),
+                    onClick: () => void loadDir(sftpState.parent),
+                  }, t('parentDir')),
+                  h(Input, {
+                    className: 'sftp-path', value: sftpState.input, disabled: !!busy, spellCheck: false,
+                    placeholder: entry?.defaultCwd || '~',
+                    onChange: e => setSftpState(s => ({ ...s, input: e.target.value })),
+                  })),
+                  h('small', null, t('dropUploadHint'))),
+                !sftpState.entries.length
+                  ? h('div', { className: 'empty-card' }, busy === 'sftp' ? t('busy') : t('emptyDir'))
+                  : h('div', { className: 'sftp-list' },
+                    sftpState.entries.map(item => {
+                      const isDir = item.kind === 'dir';
+                      const nextPath = sftpState.path === '/' ? `/${item.name}` : `${sftpState.path}/${item.name}`;
+                      const mtimeText = item.mtime ? new Date(item.mtime).toLocaleString([], { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+                      return h('div', {
+                        key: item.name,
+                        className: 'sftp-row' + (isDir ? ' dir' : ''),
+                        onClick: () => { if (isDir && !busy) void loadDir(nextPath); },
+                      },
+                      isDir ? h(IconFolderFallback, { size: 15 }) : h(IconFileFallback, { size: 15 }),
+                      h('span', { className: 'sftp-name', title: item.name }, item.name + (isDir ? '/' : item.kind === 'link' ? ' @' : '')),
+                      h('span', { className: 'sftp-meta' }, isDir ? '—' : formatBytes(item.size)),
+                      h('span', { className: 'sftp-meta' }, mtimeText),
+                      !isDir
+                        ? h(Button, {
+                          variant: 'ghost', size: 'sm', className: 'icon-only', disabled: !!busy,
+                          title: t('downloadFile'), 'aria-label': t('downloadFile'),
+                          icon: h(IconDownloadOutlineRegular, { size: 13 }),
+                          onClick: e => { e.stopPropagation(); downloadRemote(item); },
+                        })
+                        : h('span', { style: { width: 28 } }));
+                    }))));
           }
 
           function renderSourceView() {
@@ -1621,9 +2046,11 @@ window.__ModuleLoader__.load({
               ? h(OverviewMap, {
                 overview, filter, setFilter, sourceAgentId, busy, t,
                 onOpenHost: a => { choose(a, 'config'); setView('list'); },
+                onOpenSession: openSession,
                 onConnectHost: a => connection('connect', a),
                 onDisconnectHost: hostObj => void confirmDisconnectHost(hostObj),
                 onDisconnectSession: sessObj => void confirmDisconnectSession(sessObj),
+                onChangeGlobalPolicy: changeGlobalPolicy,
               })
               : view === 'source' && busy !== 'connect'
                 ? renderSourceView()
@@ -1683,6 +2110,12 @@ window.__ModuleLoader__.load({
                               h('span', null, endpointLabel),
                               connected && h(Tag, { tone: 'neutral' }, `${t('channels')} ${entry.activeChannels || 0}`))),
                           alias && h('div', { className: 'hero-actions' },
+                            !entry?.missing && h(Button, {
+                              variant: 'ghost', size: 'sm',
+                              title: `ssh ${alias}`,
+                              icon: h(copiedCmd ? IconCheckOutlineRegular : IconCopyOutlineRegular, { size: 13 }),
+                              onClick: copySshCommand,
+                            }, t(copiedCmd ? 'copied' : 'copySshCmd')),
                             connected && h(Button, { variant: 'outline', size: 'sm', disabled: !!busy, onClick: () => void confirmDisconnectHost(entry), icon: h(IconWifiOffOutlineRegular, { size: 14 }) }, t('disconnect')),
                             !entry?.missing && h(Button, {
                               variant: 'primary', size: 'sm', disabled: !!busy || dirty || preview !== null,
@@ -1699,8 +2132,117 @@ window.__ModuleLoader__.load({
                         !config
                           ? (!busy && h('div', { className: 'desk-card' }, h('div', { className: 'empty-card' }, t('unavailable'))))
                           : h('div', { id: 'sshDeskPanel-' + activePage, style: { display: 'flex', flexDirection: 'column', gap: 14 }, key: JSON.stringify([alias, activePage, preview !== null]) },
-                            activePage === 'metrics' ? renderMetrics() : renderSettings()))))),
+                            activePage === 'metrics' ? renderMetrics() : activePage === 'files' ? renderFiles() : renderSettings()))))),
             confirmDialog);
+        }
+
+        function parseToolArgs(block) {
+          if (!block) return {};
+          const raw = block.kind === 'tool-result' ? block.call?.argsRaw : block.argsRaw;
+          if (typeof raw === 'string' && raw) {
+            try {
+              const parsed = JSON.parse(raw);
+              if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
+            } catch {}
+          }
+          const out = {};
+          if (block.args && typeof block.args.field === 'function') {
+            for (const k of ['host', 'command', 'cwd', 'localPath', 'remotePath', 'outputId', 'metrics']) {
+              try {
+                const f = block.args.field(k);
+                if (f && f.value !== undefined) out[k] = f.value;
+              } catch {}
+            }
+          }
+          return out;
+        }
+
+        function SshToolView({ toolName, phase, block, useDisclosure, t }) {
+          const { expanded, toggle } = useDisclosure();
+          const args = parseToolArgs(block);
+          const isResult = phase === 'result' || block?.kind === 'tool-result';
+          const running = !isResult;
+          const resultText = isResult && Array.isArray(block?.content)
+            ? block.content.filter(c => c && c.type === 'text' && typeof c.text === 'string').map(c => c.text).join('\n')
+            : '';
+          const metaExit = typeof block?.meta?.exitCode === 'number' ? block.meta.exitCode : undefined;
+          const exitCode = isResult ? (metaExit !== undefined ? metaExit : block?.isError ? 1 : 0) : undefined;
+          const failed = isResult && (!!block?.isError || (exitCode !== undefined && exitCode !== 0));
+          const ms = isResult && typeof block?.callTime === 'number' && typeof block?.time === 'number'
+            ? Math.max(0, block.time - block.callTime) : null;
+          const dur = ms == null ? '' : ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(1)}s`;
+          const hostName = typeof args.host === 'string' ? args.host : '';
+
+          const titleKey = toolName === 'ssh_exec' ? 'toolExecTitle'
+            : toolName === 'ssh_upload' ? 'toolUploadTitle'
+            : toolName === 'ssh_download' ? 'toolDownloadTitle'
+            : toolName === 'ssh_connect' ? 'toolConnectTitle'
+            : toolName === 'ssh_status' ? 'toolStatusTitle'
+            : 'toolOutputTitle';
+
+          const icon = toolName === 'ssh_upload' ? h(IconUploadOutlineRegular, { size: 14 })
+            : toolName === 'ssh_download' ? h(IconDownloadOutlineRegular, { size: 14 })
+            : toolName === 'ssh_connect' ? h(IconLinkOutlineRegular, { size: 14 })
+            : toolName === 'ssh_status' ? h(IconGaugeOutlineRegular, { size: 14 })
+            : h(IconTerminalOutlineRegular, { size: 14 });
+
+          const summaryText = toolName === 'ssh_exec' ? (args.command || (running ? t('toolRunning') : ''))
+            : toolName === 'ssh_upload' ? [args.localPath, args.remotePath].filter(Boolean).join(' → ')
+            : toolName === 'ssh_download' ? [args.remotePath, args.localPath].filter(Boolean).join(' → ')
+            : toolName === 'ssh_connect' ? (hostName || t('connecting'))
+            : toolName === 'ssh_output' ? (args.outputId || '')
+            : (args.metrics ? t('metrics') : t('connected'));
+
+          const expandable = isResult || (toolName === 'ssh_exec' && !!args.command);
+          const open = expanded && expandable;
+
+          const termLabels = {
+            commandLine: n => `Command line ${n}`,
+            signal: sig => `SIG${sig}`,
+            exitCode: code => `exit ${code}`,
+            noExitCode: 'no exit code',
+            running: t('toolRunning'),
+            failed: t('toolFailed'),
+            done: t('toolDone'),
+            copy: t('toolCopy'),
+            copied: t('copied'),
+            noOutput: t('toolNoOutput'),
+            collapseAria: t('toolCollapse'),
+            collapse: t('toolCollapse'),
+            expandAria: n => `${t('toolExpandRest')} (${n})`,
+            expand: n => `${t('toolExpandRest')} (${n})`,
+          };
+
+          const collapsedContent = h(Fragment, null,
+            h('span', { className: 'sshTool-sep', 'aria-hidden': true }),
+            hostName && h('span', { className: 'sshTool-host' }, hostName),
+            summaryText && h('span', { className: 'sshTool-summary' + (failed ? ' is-err' : ''), title: summaryText },
+              running ? h(TextShimmer, null, summaryText) : summaryText),
+            failed && exitCode !== undefined && exitCode !== 0 && h('span', { className: 'sshTool-exit' }, `exit ${exitCode}`),
+            dur && h('span', { className: 'sshTool-meta' }, dur));
+
+          return h(DisclosureRow, {
+            icon,
+            title: t(titleKey),
+            open,
+            expandable,
+            onToggle: toggle,
+            running,
+            expandOnRowClick: true,
+            keepContentWhenOpen: true,
+            collapsedContent,
+          }, open && h('div', { className: 'sshTool-body' },
+            toolName === 'ssh_exec'
+              ? h(TerminalBlock, {
+                command: String(args.command || ''),
+                cwd: typeof args.cwd === 'string' && args.cwd ? args.cwd : undefined,
+                output: resultText || undefined,
+                exitCode: isResult ? exitCode : undefined,
+                running,
+                maxLines: 20,
+                labels: termLabels,
+              })
+              : h('pre', { className: 'sshTool-pre' }, resultText || (running ? t('toolRunning') : t('toolNoOutput')))));
         }
 
         const tr = ctx.locale.bind(ns);
@@ -1710,6 +2252,9 @@ window.__ModuleLoader__.load({
         ctx.slots.inject('shell.overlay', () => ctx.slots.register({ name: 'shell.overlay', id: 'sshDesk.styles', locale: ns }, () => h('style', null, css)));
         for (const name of ['conversation.input.left', 'conversation.hero.options']) {
           ctx.slots.inject(name, () => ctx.slots.register({ name, id: 'sshDesk.switcher', locale: ns, order: 12, inject: deskId => ({ deskId, hero: name === 'conversation.hero.options' }) }, Trigger));
+        }
+        for (const key of ['ssh_exec', 'ssh_upload', 'ssh_download', 'ssh_connect', 'ssh_status', 'ssh_output']) {
+          ctx.slots.inject('tool.call.toolview', () => ctx.slots.register({ name: 'tool.call.toolview', key, locale: ns }, SshToolView));
         }
       },
     };

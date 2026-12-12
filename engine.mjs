@@ -1,4 +1,6 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
+import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { isAbsolute } from 'node:path';
 import { SSHRuntime } from './core/runtime.mjs';
@@ -23,10 +25,14 @@ const failure = status => ({ status, text: errors[status] ?? errors.error });
 const nonempty = s => typeof s === 'string' && s.trim() && !s.includes('\0');
 const positive = n => n === undefined || (Number.isSafeInteger(n) && n > 0);
 const invalid = { status: 'error', text: 'Invalid SSH tool or arguments.' };
+const MAX_BROWSER_FILE_BYTES = 8 * 1024 * 1024;
+const MAX_LIST_ENTRIES = 500;
 
 // Never return local output filenames, authentication errors, or stored commands.
 // Filter entire key blocks before truncation or paging can split them.
 const customSamplePrefix = '#dsh-ssh-metric\n';
+const outputScope = new AsyncLocalStorage();
+
 class SessionOutput extends OutputStore {
   process(text, options) {
     // UI samples never consume the model's output budget or create log files.
@@ -34,6 +40,64 @@ class SessionOutput extends OutputStore {
       return { output: text.slice(0, 1024), truncated: text.length > 1024 };
     }
     return super.process(text.replace(/-----BEGIN [\w ]*PRIVATE KEY-----[\s\S]*?(?:-----END [\w ]*PRIVATE KEY-----|$)/g, '[private key redacted]'), { ...options, command: '' });
+  }
+}
+
+// Per-session OutputStore router so multiple DSH sessions sharing a pooled SSH
+// transport never share output history or turn output budgets.
+class ScopedOutputStore {
+  constructor(options) {
+    this.options = options;
+    this.buckets = new Map();
+  }
+  bucket(key = outputScope.getStore() || 'default') {
+    let entry = this.buckets.get(key);
+    if (!entry) {
+      entry = { store: new SessionOutput(this.options), prefix: randomUUID() + ':' };
+      this.buckets.set(key, entry);
+    }
+    return entry;
+  }
+  prefixFor(key) {
+    return this.bucket(key).prefix;
+  }
+  setLimits(limits) {
+    this.options = { ...this.options, ...limits };
+    for (const { store } of this.buckets.values()) store.setLimits(limits);
+  }
+  process(text, options) {
+    return this.bucket().store.process(text, options);
+  }
+  readPage(id, options) {
+    return this.bucket().store.readPage(id, options);
+  }
+  getRecord(id) {
+    return this.bucket().store.getRecord(id);
+  }
+  getStats() {
+    return this.bucket().store.getStats();
+  }
+  resetTurn(key) {
+    if (key) {
+      this.buckets.get(key)?.store.resetTurn();
+      return;
+    }
+    const activeKey = outputScope.getStore();
+    if (activeKey) {
+      this.buckets.get(activeKey)?.store.resetTurn();
+      return;
+    }
+    for (const { store } of this.buckets.values()) store.resetTurn();
+  }
+  release(key) {
+    const entry = this.buckets.get(key);
+    if (!entry) return;
+    this.buckets.delete(key);
+    entry.store.cleanup();
+  }
+  cleanup() {
+    for (const { store } of this.buckets.values()) store.cleanup();
+    this.buckets.clear();
   }
 }
 
@@ -60,8 +124,35 @@ class SessionRuntime extends SSHRuntime {
   }
 }
 
+function sftpCall(fn) {
+  return new Promise((resolve, reject) => {
+    fn((err, value) => (err ? reject(err) : resolve(value)));
+  });
+}
+
+async function resolveRemoteTarget(sftp, rawPath) {
+  const trimmed = typeof rawPath === 'string' ? rawPath.trim() : '';
+  if (!trimmed || trimmed === '.' || trimmed === '~') {
+    return sftpCall(cb => sftp.realpath('.', cb));
+  }
+  if (trimmed.startsWith('~/')) {
+    const home = await sftpCall(cb => sftp.realpath('.', cb));
+    const joined = path.posix.resolve(home, trimmed.slice(2));
+    return sftpCall(cb => sftp.realpath(joined, cb)).catch(() => joined);
+  }
+  return sftpCall(cb => sftp.realpath(trimmed, cb));
+}
+
+function entryKind(attrs) {
+  if (!attrs) return 'file';
+  if (typeof attrs.isDirectory === 'function' ? attrs.isDirectory() : (attrs.mode & 0o170000) === 0o040000) return 'dir';
+  if (typeof attrs.isSymbolicLink === 'function' ? attrs.isSymbolicLink() : (attrs.mode & 0o170000) === 0o120000) return 'link';
+  return 'file';
+}
+
 function selection(alias, auth) {
   const fingerprints = new Map();
+  let lastTransport;
   // All transports, including automatic stale-channel recovery, share the pins.
   // Validate the trust store again on every handshake, even for a pinned key.
   class PinnedTransport extends Ssh2Transport {
@@ -74,20 +165,41 @@ function selection(alias, auth) {
       if (result.accepted) fingerprints.set(endpoint, fingerprint);
       return result;
     }
+    async withSftp(signal, fn) {
+      if (!this.client || !this.connected) throw new Error(errors.connection_lost);
+      signal?.throwIfAborted();
+      const sftp = await this.openSftp(this.client);
+      const onAbort = () => { try { sftp.end(); } catch {} };
+      signal?.addEventListener('abort', onAbort, { once: true });
+      try {
+        return await fn(sftp);
+      } finally {
+        signal?.removeEventListener('abort', onAbort);
+        try { sftp.end(); } catch {}
+      }
+    }
   }
+  const outputStore = new ScopedOutputStore({ callLimitBytes: 8192, turnLimitBytes: 32768 });
   const runtime = new SessionRuntime({
     useSshG: false,
     maxConnectTransientRetries: 0,
     credentialCache: auth?.credentialCache,
-    transportFactory: deps => new PinnedTransport(deps),
+    transportFactory: deps => {
+      lastTransport = new PinnedTransport(deps);
+      return lastTransport;
+    },
     pluginConfig: { hosts: Object.create(null), connectPolicy: 'authorized-only', strictHostKeyChecking: 'yes',
       defaultTimeoutSec: 30, connectTimeoutSec: 10, outputLimit: 8192, turnOutputLimit: 32768 },
-    outputStore: new SessionOutput({ callLimitBytes: 8192, turnLimitBytes: 32768 }),
+    outputStore,
   });
   runtime.interactive = !!auth;
   if (auth?.passwordOnly) runtime.passwordOnly = alias;
   runtime.setDefaultHost(alias);
-  return { alias, runtime, controller: new AbortController(), pending: new Set(), prefix: randomUUID() + ':' };
+  return {
+    alias, runtime, outputStore,
+    transport: () => lastTransport,
+    controller: new AbortController(), pending: new Set(),
+  };
 }
 
 async function scoped(session, signal, fn) {
@@ -173,37 +285,41 @@ async function sample(runtime, signal, customMetrics = []) {
   };
 }
 
-async function invoke(session, name, args, signal, cwd) {
-  const { alias: host, runtime, prefix } = session;
-  if (name === 'ssh_output') {
-    const { outputId, offset, limit, tail } = args;
-    if (!nonempty(outputId) || !outputId.startsWith(prefix) || ![offset, limit, tail].every(positive)) return invalid;
-    const page = runtime.readStoredOutput(outputId.slice(prefix.length), { offset, limit, tail });
-    return { text: page.content, status: 'ok', outputId };
-  }
-  const timeoutSec = args.timeout;
-  if (timeoutSec !== undefined && !(Number.isFinite(timeoutSec) && timeoutSec >= 0.001 && timeoutSec <= 2147483)) return invalid;
-  const request = { host, signal, timeoutSec };
-  if (name === 'ssh_exec') {
-    if (!nonempty(args.command) || (args.cwd !== undefined && !nonempty(args.cwd))) return invalid;
-    const { status, exitCode, output } = await runtime.exec({ ...request, command: args.command, cwd: args.cwd });
-    if (status !== 'ok' && status !== 'nonzero') return failure(status);
-    const result = { status, text: output.output };
-    if (Number.isInteger(exitCode)) result.exitCode = exitCode;
-    if (output.outputId) {
-      result.outputId = prefix + output.outputId;
-      result.text = result.text.replace(`full output: ${output.outputId}]`, `full output: ${result.outputId}]`);
+async function invoke(session, name, args, signal, cwd, sessionKey) {
+  const { alias: host, runtime, outputStore } = session;
+  const scopeKey = sessionKey || 'default';
+  const prefix = outputStore.prefixFor(scopeKey);
+  return outputScope.run(scopeKey, async () => {
+    if (name === 'ssh_output') {
+      const { outputId, offset, limit, tail } = args;
+      if (!nonempty(outputId) || !outputId.startsWith(prefix) || ![offset, limit, tail].every(positive)) return invalid;
+      const page = runtime.readStoredOutput(outputId.slice(prefix.length), { offset, limit, tail });
+      return { text: page.content, status: 'ok', outputId };
     }
-    return result;
-  }
-  if (name !== 'ssh_upload' && name !== 'ssh_download') return invalid;
-  const { localPath, remotePath, overwrite = false, recursive = false } = args;
-  if (!nonempty(localPath) || !nonempty(remotePath) || typeof overwrite !== 'boolean' || typeof recursive !== 'boolean' ||
-      (!isAbsolute(localPath) && (!nonempty(cwd) || !isAbsolute(cwd)))) return invalid;
-  const method = name === 'ssh_upload' ? 'upload' : 'download';
-  const result = await runtime[method]({ ...request, localPath, remotePath, localCwd: cwd, overwrite, recursive });
-  if (result.status !== 'ok') return failure(result.status);
-  return { status: 'ok', text: `SFTP ${method}: ${result.filesTransferred} file(s), ${result.bytesTransferred} bytes.` };
+    const timeoutSec = args.timeout;
+    if (timeoutSec !== undefined && !(Number.isFinite(timeoutSec) && timeoutSec >= 0.001 && timeoutSec <= 2147483)) return invalid;
+    const request = { host, signal, timeoutSec };
+    if (name === 'ssh_exec') {
+      if (!nonempty(args.command) || (args.cwd !== undefined && !nonempty(args.cwd))) return invalid;
+      const { status, exitCode, output } = await runtime.exec({ ...request, command: args.command, cwd: args.cwd });
+      if (status !== 'ok' && status !== 'nonzero') return failure(status);
+      const result = { status, text: output.output };
+      if (Number.isInteger(exitCode)) result.exitCode = exitCode;
+      if (output.outputId) {
+        result.outputId = prefix + output.outputId;
+        result.text = result.text.replace(`full output: ${output.outputId}]`, `full output: ${result.outputId}]`);
+      }
+      return result;
+    }
+    if (name !== 'ssh_upload' && name !== 'ssh_download') return invalid;
+    const { localPath, remotePath, overwrite = false, recursive = false } = args;
+    if (!nonempty(localPath) || !nonempty(remotePath) || typeof overwrite !== 'boolean' || typeof recursive !== 'boolean' ||
+        (!isAbsolute(localPath) && (!nonempty(cwd) || !isAbsolute(cwd)))) return invalid;
+    const method = name === 'ssh_upload' ? 'upload' : 'download';
+    const result = await runtime[method]({ ...request, localPath, remotePath, localCwd: cwd, overwrite, recursive });
+    if (result.status !== 'ok') return failure(result.status);
+    return { status: 'ok', text: `SFTP ${method}: ${result.filesTransferred} file(s), ${result.bytesTransferred} bytes.` };
+  });
 }
 
 export function createEngine() {
@@ -227,7 +343,8 @@ export function createEngine() {
   }
   return {
     status, disconnect,
-    resetTurnBudget() { current?.runtime.resetTurnBudget(); },
+    resetTurnBudget(sessionKey) { current?.outputStore.resetTurn(sessionKey); },
+    releaseSession(sessionKey) { if (sessionKey) current?.outputStore.release(sessionKey); },
     async connect(alias, signal, auth) {
       if (disposed) throw new Error('SSH session disposed.');
       if (typeof alias !== 'string' || !/^[\p{L}\p{N}_][\p{L}\p{N}_.-]{0,254}$/u.test(alias)) throw new Error('Invalid SSH alias.');
@@ -267,10 +384,97 @@ export function createEngine() {
       try { return await scoped(current, signal, (rt, s) => sample(rt, s, customMetrics)); }
       catch { throw new Error(signal?.aborted ? errors.aborted : 'Linux metrics unavailable.'); }
     },
-    async run(name, args, signal, cwd) {
+    async listDir(remotePath, signal) {
+      if (!connected()) throw new Error(errors.denied);
+      const transport = current.transport();
+      if (!transport?.withSftp) throw new Error('SFTP unavailable.');
+      return scoped(current, signal, (_, s) => transport.withSftp(s, async sftp => {
+        const absPath = await resolveRemoteTarget(sftp, remotePath);
+        const list = await sftpCall(cb => sftp.readdir(absPath, cb));
+        const entries = (list || [])
+          .filter(item => item?.filename && item.filename !== '.' && item.filename !== '..')
+          .map(item => ({
+            name: item.filename,
+            kind: entryKind(item.attrs),
+            size: Number(item.attrs?.size || 0),
+            mtime: Number(item.attrs?.mtime || 0) * 1000,
+          }))
+          .sort((a, b) => {
+            if (a.kind === 'dir' && b.kind !== 'dir') return -1;
+            if (a.kind !== 'dir' && b.kind === 'dir') return 1;
+            return a.name.localeCompare(b.name);
+          });
+        const truncated = entries.length > MAX_LIST_ENTRIES;
+        const parent = absPath === '/' ? '' : path.posix.dirname(absPath);
+        return { path: absPath, parent, truncated, entries: entries.slice(0, MAX_LIST_ENTRIES) };
+      }));
+    },
+    async downloadBytes(remotePath, signal) {
+      if (!connected()) throw new Error(errors.denied);
+      if (!nonempty(remotePath)) throw new Error('Invalid remote path.');
+      const transport = current.transport();
+      if (!transport?.withSftp) throw new Error('SFTP unavailable.');
+      return scoped(current, signal, (_, s) => transport.withSftp(s, async sftp => {
+        const absPath = await resolveRemoteTarget(sftp, remotePath);
+        const stats = await sftpCall(cb => sftp.stat(absPath, cb));
+        if (entryKind(stats) === 'dir') throw new Error('Cannot download a directory directly.');
+        const size = Number(stats?.size || 0);
+        if (size > MAX_BROWSER_FILE_BYTES) throw new Error(`File exceeds ${MAX_BROWSER_FILE_BYTES / (1024 * 1024)} MiB browser download limit.`);
+        const chunks = [];
+        let total = 0;
+        await new Promise((resolve, reject) => {
+          const stream = sftp.createReadStream(absPath);
+          const onAbort = () => { stream.destroy(new Error(errors.aborted)); };
+          s.addEventListener('abort', onAbort, { once: true });
+          stream.on('data', chunk => {
+            total += chunk.length;
+            if (total > MAX_BROWSER_FILE_BYTES) {
+              stream.destroy(new Error(`File exceeds ${MAX_BROWSER_FILE_BYTES / (1024 * 1024)} MiB browser download limit.`));
+              return;
+            }
+            chunks.push(chunk);
+          });
+          stream.on('error', err => { s.removeEventListener('abort', onAbort); reject(err); });
+          stream.on('end', () => { s.removeEventListener('abort', onAbort); resolve(); });
+        });
+        const buf = Buffer.concat(chunks);
+        return { path: absPath, name: path.posix.basename(absPath), size: buf.length, base64: buf.toString('base64') };
+      }));
+    },
+    async uploadBytes(remoteDir, fileName, base64, overwrite = false, signal) {
+      if (!connected()) throw new Error(errors.denied);
+      if (!nonempty(fileName) || fileName === '.' || fileName === '..' || /[/\\\0]/.test(fileName)) {
+        throw new Error('Invalid file name.');
+      }
+      if (typeof base64 !== 'string') throw new Error('Invalid file content.');
+      const buf = Buffer.from(base64, 'base64');
+      if (buf.length > MAX_BROWSER_FILE_BYTES) {
+        throw new Error(`File exceeds ${MAX_BROWSER_FILE_BYTES / (1024 * 1024)} MiB browser upload limit.`);
+      }
+      const transport = current.transport();
+      if (!transport?.withSftp) throw new Error('SFTP unavailable.');
+      return scoped(current, signal, (_, s) => transport.withSftp(s, async sftp => {
+        const baseDir = await resolveRemoteTarget(sftp, remoteDir || '.');
+        const targetPath = path.posix.join(baseDir, fileName);
+        if (!overwrite) {
+          const exists = await sftpCall(cb => sftp.stat(targetPath, cb)).then(() => true, err => (err?.code === 2 || err?.code === 'ENOENT') ? false : Promise.reject(err));
+          if (exists) throw new Error('Remote file already exists.');
+        }
+        await new Promise((resolve, reject) => {
+          const stream = sftp.createWriteStream(targetPath);
+          const onAbort = () => { stream.destroy(new Error(errors.aborted)); };
+          s.addEventListener('abort', onAbort, { once: true });
+          stream.on('error', err => { s.removeEventListener('abort', onAbort); reject(err); });
+          stream.on('close', () => { s.removeEventListener('abort', onAbort); resolve(); });
+          stream.end(buf);
+        });
+        return { path: targetPath, size: buf.length };
+      }));
+    },
+    async run(name, args, signal, cwd, sessionKey) {
       const selected = current;
       if (!connected() || !args || (args.host !== undefined && args.host !== selected.alias)) return failure('denied');
-      try { return await scoped(selected, signal, (_, s) => invoke(selected, name, args, s, cwd)); }
+      try { return await scoped(selected, signal, (_, s) => invoke(selected, name, args, s, cwd, sessionKey)); }
       catch { return failure(signal?.aborted || current !== selected ? 'aborted' : 'error'); }
     },
     async dispose() { disposed = true; await disconnect(); },

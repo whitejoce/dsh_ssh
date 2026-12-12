@@ -4,13 +4,46 @@ import path from 'node:path'
 
 const defaultConfigPath = path.join(os.homedir(), '.ssh', 'config')
 const MAX_CUSTOM_METRICS = 8
+const VALID_GLOBAL_MODES = new Set(['shared', 'isolated'])
+const VALID_HOST_MODES = new Set(['inherit', 'shared', 'isolated'])
+const DEFAULT_STANDBY_IDLE_MIN = 15
 
 export function policyPathFor(configFile = defaultConfigPath) {
   return path.join(path.dirname(path.resolve(configFile)), 'dsh-ssh.json')
 }
 
+function cleanText(raw, maxLen) {
+  if (typeof raw !== 'string') return ''
+  const s = raw.replace(/[\x00-\x1f\x7f]/g, ' ').trim()
+  return s.length > maxLen ? s.slice(0, maxLen) : s
+}
+
 function normalizeHostPolicy(raw) {
-  return { autoConnect: raw?.autoConnect === true }
+  const autoConnect = raw?.autoConnect === true
+  const connectionMode = VALID_HOST_MODES.has(raw?.connectionMode) ? raw.connectionMode : 'inherit'
+  const note = cleanText(raw?.note, 160)
+  const defaultCwd = cleanText(raw?.defaultCwd, 512)
+  return { autoConnect, connectionMode, note, defaultCwd }
+}
+
+function compactHostPolicy(norm) {
+  const out = {}
+  if (norm.autoConnect) out.autoConnect = true
+  if (norm.connectionMode !== 'inherit') out.connectionMode = norm.connectionMode
+  if (norm.note) out.note = norm.note
+  if (norm.defaultCwd) out.defaultCwd = norm.defaultCwd
+  return Object.keys(out).length ? out : null
+}
+
+function normalizeGlobalMode(raw) {
+  return VALID_GLOBAL_MODES.has(raw) ? raw : 'shared'
+}
+
+function normalizeStandbyIdleMin(raw) {
+  if (raw === undefined || raw === null) return DEFAULT_STANDBY_IDLE_MIN
+  const n = Number(raw)
+  if (!Number.isInteger(n) || n < 0 || n > 1440) return DEFAULT_STANDBY_IDLE_MIN
+  return n
 }
 
 function normalizeCustomMetric(item) {
@@ -24,34 +57,56 @@ function normalizeCustomMetric(item) {
   return { key, label, command }
 }
 
+function emptyPolicy(file) {
+  return {
+    connectionMode: 'shared',
+    standbyIdleMin: DEFAULT_STANDBY_IDLE_MIN,
+    hosts: Object.create(null),
+    metrics: { custom: [] },
+    file,
+  }
+}
+
 export function readPolicy(configFile = defaultConfigPath) {
   const file = policyPathFor(configFile)
   try {
     const stat = fs.lstatSync(file, { throwIfNoEntry: false })
     if (!stat || !stat.isFile() || stat.nlink !== 1 || stat.size > 256 * 1024) {
-      return { hosts: Object.create(null), metrics: { custom: [] }, file }
+      return emptyPolicy(file)
     }
     const parsed = JSON.parse(fs.readFileSync(file, 'utf8'))
     const hosts = Object.create(null)
     if (parsed?.hosts && typeof parsed.hosts === 'object' && !Array.isArray(parsed.hosts)) {
       for (const [alias, value] of Object.entries(parsed.hosts)) {
         if (typeof alias === 'string' && alias && alias.length <= 255) {
-          const norm = normalizeHostPolicy(value)
-          if (norm.autoConnect) hosts[alias] = norm
+          const compact = compactHostPolicy(normalizeHostPolicy(value))
+          if (compact) hosts[alias] = compact
         }
       }
     }
     const custom = Array.isArray(parsed?.metrics?.custom)
       ? parsed.metrics.custom.map(normalizeCustomMetric).filter(Boolean).slice(0, MAX_CUSTOM_METRICS)
       : []
-    return { hosts, metrics: { custom }, file }
+    return {
+      connectionMode: normalizeGlobalMode(parsed?.connectionMode),
+      standbyIdleMin: normalizeStandbyIdleMin(parsed?.standbyIdleMin),
+      hosts,
+      metrics: { custom },
+      file,
+    }
   } catch {
-    return { hosts: Object.create(null), metrics: { custom: [] }, file }
+    return emptyPolicy(file)
   }
 }
 
 export function getHostPolicy(policy, alias) {
   return normalizeHostPolicy(policy?.hosts?.[alias])
+}
+
+export function resolveConnectionMode(policy, alias) {
+  const hostMode = getHostPolicy(policy, alias).connectionMode
+  if (hostMode === 'shared' || hostMode === 'isolated') return hostMode
+  return normalizeGlobalMode(policy?.connectionMode)
 }
 
 function writePolicyObject(configFile, next) {
@@ -60,7 +115,12 @@ function writePolicyObject(configFile, next) {
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
   const stat = fs.lstatSync(file, { throwIfNoEntry: false })
   if (stat && (!stat.isFile() || stat.nlink !== 1)) throw new Error('Unsafe SSH policy file')
-  const payload = JSON.stringify({ hosts: next.hosts, metrics: next.metrics }, null, 2) + '\n'
+  const payload = JSON.stringify({
+    connectionMode: normalizeGlobalMode(next.connectionMode),
+    standbyIdleMin: normalizeStandbyIdleMin(next.standbyIdleMin),
+    hosts: next.hosts,
+    metrics: next.metrics,
+  }, null, 2) + '\n'
   const tmp = path.join(dir, `.dsh-ssh-policy-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}.tmp`)
   fs.writeFileSync(tmp, payload, { mode: 0o600, flag: 'wx' })
   try {
@@ -71,14 +131,59 @@ function writePolicyObject(configFile, next) {
   return readPolicy(configFile)
 }
 
-export function saveHostPolicy({ alias, autoConnect }, configFile = defaultConfigPath) {
-  if (typeof alias !== 'string' || !alias || alias.length > 255) throw new Error('Invalid SSH alias')
-  if (typeof autoConnect !== 'boolean') throw new Error('Invalid autoConnect value')
+export function saveGlobalPolicy({ connectionMode, standbyIdleMin }, configFile = defaultConfigPath) {
   const current = readPolicy(configFile)
+  let nextMode = current.connectionMode
+  if (connectionMode !== undefined) {
+    if (!VALID_GLOBAL_MODES.has(connectionMode)) throw new Error('Invalid SSH connection mode')
+    nextMode = connectionMode
+  }
+  let nextIdle = current.standbyIdleMin
+  if (standbyIdleMin !== undefined) {
+    if (!Number.isInteger(standbyIdleMin) || standbyIdleMin < 0 || standbyIdleMin > 1440) {
+      throw new Error('Invalid standby idle timeout (0–1440 minutes)')
+    }
+    nextIdle = standbyIdleMin
+  }
+  return writePolicyObject(configFile, {
+    connectionMode: nextMode,
+    standbyIdleMin: nextIdle,
+    hosts: current.hosts,
+    metrics: current.metrics,
+  })
+}
+
+export function saveHostPolicy({ alias, autoConnect, connectionMode, note, defaultCwd }, configFile = defaultConfigPath) {
+  if (typeof alias !== 'string' || !alias || alias.length > 255) throw new Error('Invalid SSH alias')
+  const current = readPolicy(configFile)
+  const prev = getHostPolicy(current, alias)
+  const next = { ...prev }
+  if (autoConnect !== undefined) {
+    if (typeof autoConnect !== 'boolean') throw new Error('Invalid autoConnect value')
+    next.autoConnect = autoConnect
+  }
+  if (connectionMode !== undefined) {
+    if (!VALID_HOST_MODES.has(connectionMode)) throw new Error('Invalid host connection mode')
+    next.connectionMode = connectionMode
+  }
+  if (note !== undefined) {
+    if (typeof note !== 'string' || note.length > 160 || /[\x00-\x1f\x7f]/.test(note)) throw new Error('Invalid host note')
+    next.note = note.trim()
+  }
+  if (defaultCwd !== undefined) {
+    if (typeof defaultCwd !== 'string' || defaultCwd.length > 512 || /[\x00-\x1f\x7f]/.test(defaultCwd)) throw new Error('Invalid default working directory')
+    next.defaultCwd = defaultCwd.trim()
+  }
   const hosts = { ...current.hosts }
-  if (autoConnect) hosts[alias] = { autoConnect: true }
+  const compact = compactHostPolicy(next)
+  if (compact) hosts[alias] = compact
   else delete hosts[alias]
-  return writePolicyObject(configFile, { hosts, metrics: current.metrics })
+  return writePolicyObject(configFile, {
+    connectionMode: current.connectionMode,
+    standbyIdleMin: current.standbyIdleMin,
+    hosts,
+    metrics: current.metrics,
+  })
 }
 
 export function saveMetricsConfig({ custom }, configFile = defaultConfigPath) {
@@ -94,5 +199,10 @@ export function saveMetricsConfig({ custom }, configFile = defaultConfigPath) {
     normalized.push(clean)
   }
   const current = readPolicy(configFile)
-  return writePolicyObject(configFile, { hosts: current.hosts, metrics: { custom: normalized } })
+  return writePolicyObject(configFile, {
+    connectionMode: current.connectionMode,
+    standbyIdleMin: current.standbyIdleMin,
+    hosts: current.hosts,
+    metrics: { custom: normalized },
+  })
 }

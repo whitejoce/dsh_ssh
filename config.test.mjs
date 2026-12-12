@@ -88,7 +88,7 @@ test('fails closed on stale revisions, including a newly created empty file', t 
 test('rejects injected directives, unsupported options, malformed fields and raw text tampering', t => {
   const initial = 'Host dev\n  HostName old\n  User old\n  LocalCommand existing\n'
   const { preview, read, save } = fixture(t, initial)
-  for (const patch of [{ Host: '-oX' }, { Host: '*' }, { User: 'eve\nMatch exec true' }, { Port: '65536' }, { Port: '0' }, { HostName: '$(true)' }, { ProxyJump: '-oX' }, { IdentityFile: '"\rInclude /x' }, { Foo: 'bar' }]) {
+  for (const patch of [{ Host: '-oX' }, { Host: '*' }, { Host: 'bad:alias' }, { User: 'eve\nMatch exec true' }, { Port: '65536' }, { Port: '0' }, { HostName: '$(true)' }, { ProxyJump: '-oX' }, { IdentityFile: '"\rInclude /x' }, { Foo: 'bar' }]) {
     assert.throws(() => preview('dev', { Host: 'dev', ...patch }))
   }
   const good = preview('dev', { Host: 'dev', User: 'new' })

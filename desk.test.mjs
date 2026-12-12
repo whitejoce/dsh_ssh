@@ -255,3 +255,66 @@ test('DSH sandboxPolicy + ctx.approval governs ssh_exec and autonomous ssh_conne
   assert.equal(approvalLog.length,countBefore)
   assert.equal(created,1)
 })
+
+test('isolated vs shared connection modes, host note/defaultCwd, and per-session output isolation',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'ssh-iso-test-'))
+  const file=join(dir,'config')
+  writeFileSync(file,'Host iso-box\nHost shared-box\n')
+  const {ctx,tools}=fixture()
+  let created=0
+  const calls=[]
+  function make(){
+    const id=++created
+    let host=''
+    const status=()=>({host,hosts:host?[{alias:host,status:'connected',activeChannels:0}]:[]})
+    return {
+      id, status,
+      connect(alias){host=alias;return status()},
+      disconnect(){host='';return status()},
+      resetTurnBudget(sessionKey){calls.push({id,reset:sessionKey})},
+      releaseSession(sessionKey){calls.push({id,release:sessionKey})},
+      dispose(){host=''},
+      metrics:async()=>({os:'Linux'}),
+      run:async(_,args,__,___,sessionKey)=>{calls.push({id,args,sessionKey});return {status:'ok',text:`ok:${args.cwd||''}`}},
+    }
+  }
+  const act=installDesk(ctx,make,file)
+  t.after(async()=>{await ctx.close();rmSync(dir,{recursive:true,force:true})})
+
+  const scope=randomUUID()
+  // Set per-host isolated mode + note + defaultCwd on iso-box.
+  let ov=await act.manage(scope,'policy',{alias:'iso-box',autoConnect:true,connectionMode:'isolated',note:'GPU build node',defaultCwd:'/srv/work'})
+  assert.equal(ov.connectionMode,'shared')
+  assert.equal(ov.standbyIdleMin,15)
+  const isoRow=ov.hosts.find(h=>h.alias==='iso-box')
+  assert.equal(isoRow.connectionMode,'isolated')
+  assert.equal(isoRow.effectiveConnectionMode,'isolated')
+  assert.equal(isoRow.note,'GPU build node')
+  assert.equal(isoRow.defaultCwd,'/srv/work')
+
+  const a={id:'a1',session:{mode:'danger-full-access'}}
+  const b={id:'b2',session:{mode:'danger-full-access'}}
+  assert.match(ctx.prompt.text({scope:a}),/iso-box \(GPU build node\)/)
+
+  // Two sessions connecting to iso-box each get their own dedicated engine (no reuse).
+  await act(a,'connect',{alias:'iso-box'})
+  await act(b,'connect',{alias:'iso-box'})
+  assert.equal((await act(a,'status',{})).isolated,true)
+  assert.equal((await act(b,'status',{})).isolated,true)
+  assert.equal(created,2)
+
+  // ssh_exec automatically uses defaultCwd and passes agent.id for output isolation.
+  assert.match(ctx.prompt.text({scope:a}),/Default remote directory: \/srv\/work/)
+  const execRes=await tools.ssh_exec.execute({host:'iso-box',command:'pwd'},{agent:a})
+  assert.equal(execRes.text,'ok:/srv/work')
+  assert.equal(calls.at(-1).sessionKey,'a1')
+
+  // Global mode switch to isolated makes shared-box (inherit) isolated too.
+  ov=await act.manage(scope,'globalPolicy',{connectionMode:'isolated',standbyIdleMin:5})
+  assert.equal(ov.connectionMode,'isolated')
+  assert.equal(ov.standbyIdleMin,5)
+  assert.equal(ov.hosts.find(h=>h.alias==='shared-box').effectiveConnectionMode,'isolated')
+  await act(a,'connect',{alias:'shared-box'})
+  await act(b,'connect',{alias:'shared-box'})
+  assert.equal(created,4)
+})

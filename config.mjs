@@ -6,7 +6,8 @@ import { createHash, randomUUID } from 'node:crypto'
 const defaultPath = path.join(os.homedir(), '.ssh', 'config')
 const names = ['HostName', 'Port', 'User', 'IdentityFile', 'ProxyJump']
 const directives = new Map(['Host', 'Match', 'Include', ...names].map(k => [k.toLowerCase(), k]))
-const literal = /^[a-zA-Z0-9_][a-zA-Z0-9_.:-]*$/
+const hostAlias = /^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,254}$/
+const hostNamePattern = /^[a-zA-Z0-9_][a-zA-Z0-9_.:-]*$/
 const maxBytes = 2 * 1024 * 1024
 const backupDir = '.dsh-ssh-backups'
 const fold = s => s.toLowerCase()
@@ -50,8 +51,8 @@ function parse(text, source, included = false) {
       block = undefined
       if (name === 'Include') includes.push(...values)
       if (name !== 'Host') continue
-      const simple = single && literal.test(value)
-      const hosts = values.filter(alias => literal.test(alias)).map(alias => ({ alias, fields: {}, editable: !included && simple, line: i + 1, source }))
+      const simple = single && hostAlias.test(value)
+      const hosts = values.filter(alias => hostAlias.test(alias)).map(alias => ({ alias, fields: {}, editable: !included && simple, line: i + 1, source }))
       block = { hosts, header: option, options: new Map() }
       for (const host of hosts) rows.push({ host, block })
     } else if (block) {
@@ -146,7 +147,8 @@ function validate(name, value) {
     : name === 'ProxyJump' ? value.split(',').every(jump)
     : name === 'IdentityFile' ? /^[\p{L}\p{N}~._:/\\][\p{L}\p{N}~._: /\\@+-]*$/u.test(value) && !value.endsWith('\\')
     : name === 'User' ? /^[\w.][\w.-]*$/.test(value)
-    : literal.test(value)
+    : name === 'HostName' ? hostNamePattern.test(value)
+    : hostAlias.test(value)
   if (!valid) throw new Error(`Invalid ${name}`)
 }
 

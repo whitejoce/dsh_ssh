@@ -184,6 +184,7 @@ export function parseSshConfigContent(content, options = {}) {
     const homeDir = options.homeDir ?? os.homedir();
     const baseDir = options.baseDir ?? path.join(homeDir, ".ssh");
     const visited = options.visited ?? new Set();
+    const strict = options.strict === true;
     const blocks = [];
     let currentBlock = { patterns: ["*"], options: new Map() };
     let inExplicitBlock = false;
@@ -204,11 +205,14 @@ export function parseSshConfigContent(content, options = {}) {
                         baseDir: path.dirname(normalized),
                         homeDir,
                         visited,
+                        strict,
                     });
                     blocks.push(...subBlocks);
                 }
                 catch (err) {
-                    throw err;
+                    if (strict)
+                        throw err;
+                    // Ignore unreadable included files.
                 }
             }
             continue;
@@ -222,8 +226,18 @@ export function parseSshConfigContent(content, options = {}) {
             inExplicitBlock = true;
             continue;
         }
-        if (key === "match")
-            throw Object.assign(new Error("Unsupported SSH Match directive"), { reason: "unsupported_match" });
+        if (key === "match") {
+            if (strict) {
+                throw Object.assign(new Error("Unsupported SSH Match directive"), { reason: "unsupported_match" });
+            }
+            // Skip Match blocks in the pure-TS fallback parser (ssh -G handles them natively).
+            if (inExplicitBlock || currentBlock.options.size > 0) {
+                blocks.push(currentBlock);
+            }
+            currentBlock = { patterns: [], options: new Map() };
+            inExplicitBlock = true;
+            continue;
+        }
         const list = currentBlock.options.get(key) ?? [];
         list.push(value);
         currentBlock.options.set(key, list);
@@ -380,6 +394,7 @@ export function parseSshGOutput(stdout, homeDir = os.homedir()) {
 function parseFallbackSshConfig(alias, options = {}) {
     const homeDir = options.homeDir ?? os.homedir();
     const sshConfigPath = options.sshConfigPath ?? path.join(homeDir, ".ssh", "config");
+    const strict = options.strict === true;
     const result = {
         identityFiles: [],
         identitiesOnly: false,
@@ -394,6 +409,7 @@ function parseFallbackSshConfig(alias, options = {}) {
             baseDir: path.dirname(sshConfigPath),
             homeDir,
             visited,
+            strict,
         });
         for (const block of blocks) {
             if (!matchesHostPatterns(block.patterns, alias))
@@ -446,7 +462,9 @@ function parseFallbackSshConfig(alias, options = {}) {
         }
     }
     catch (err) {
-        throw err;
+        if (strict)
+            throw err;
+        // Fall through with defaults.
     }
     return result;
 }
@@ -523,6 +541,7 @@ export async function resolveHostConfig(aliasOrTarget, pluginConfig, options = {
         sshParsed = parseFallbackSshConfig(adHoc.hostname, {
             sshConfigPath: options.sshConfigPath,
             homeDir,
+            strict: options.useSshG === false,
         });
     }
     const defaultIdentityFiles = [

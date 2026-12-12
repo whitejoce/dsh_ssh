@@ -444,9 +444,8 @@ window.__ModuleLoader__.load({
 .dss-pop-bar i.mid{background:var(--dsw-alias-state-warning-primary,#d97706)}
 .dss-pop-bar i.high{background:var(--dsw-alias-state-error-primary,#ef4444)}
 .dss-pop-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums;flex-wrap:wrap}
-.dss-pop-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.dss-pop-subactions{display:flex;align-items:center;gap:2px;padding-top:6px;border-top:0.5px solid var(--dsw-alias-border-l1,rgba(128,128,128,.2))}
-.dss-pop-subactions button{flex:1;padding-left:4px!important;padding-right:4px!important}
+.dss-pop-actions{display:flex}
+.dss-pop-actions button{width:100%}
 .dss-pop-anchor{display:inline-block;width:0;height:24px;pointer-events:none}
 .dss-pop-mini{color:var(--dsw-alias-label-secondary);font-size:11px;font-variant-numeric:tabular-nums}
 .sshDesk.sshRightPane{display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidden;background:var(--dsw-alias-bg-base,transparent)}
@@ -1864,7 +1863,7 @@ window.__ModuleLoader__.load({
             const jumpOpen = connModeType === 'jump' || !!String(value('ProxyJump')).trim();
             return h(Fragment, null,
               alias && hostSessions.length > 0 && h('div', { className: 'live-strip' },
-                h(StateDot, { state: 'success', size: 8 }),
+                h(StateDot, { state: 'done', size: 8 }),
                 h('span', { className: 'grow cut' },
                   hostSessions.map((s, idx) => {
                     const label = sessionDisplayName(s, sourceAgentId, t);
@@ -2549,10 +2548,8 @@ window.__ModuleLoader__.load({
           const [collapsed, setCollapsed] = useState(false);
           const [pos, setPos] = useState({ top: 56, right: 20, visible: true });
           const [busy, setBusy] = useState('');
-          const [copied, setCopied] = useState(false);
           const [err, setErr] = useState('');
           const anchorRef = useRef(null);
-          const [askConfirm, confirmDialog] = useConfirm(t);
 
           const sampleNow = useCallback(async (force = false) => {
             if (!sid || !alias || !live) return;
@@ -2612,42 +2609,6 @@ window.__ModuleLoader__.load({
           const osParts = String(d?.os || '').trim().split(/\s+/);
           const shortOs = osParts.length >= 3 ? `${osParts[0]} ${osParts[1]} · ${osParts[2]}` : (d?.os || '');
 
-          function copyCmd() {
-            if (!alias || !navigator.clipboard?.writeText) return;
-            void navigator.clipboard.writeText(`ssh ${alias}`).then(() => {
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1800);
-            }).catch(() => {});
-          }
-
-          async function disconnectCurrent() {
-            if (!sid || !alias || busy) return;
-            if ((hostInfo?.activeChannels || 0) > 0) {
-              const ok = await askConfirm({
-                title: t('interruptTitle'),
-                description: `${alias} · ${t('channels')} ${hostInfo.activeChannels}\n${t('disconnectSessionConfirm')}`,
-                confirmLabel: t('disconnect'),
-              });
-              if (!ok) return;
-            }
-            setBusy('disconnect'); setErr('');
-            try {
-              const next = await rpc(sid, 'disconnect', { alias });
-              publish(sid, next);
-            } catch (e) { setErr(e?.message || String(e)); }
-            finally { setBusy(''); }
-          }
-
-          async function reconnectCurrent() {
-            if (!sid || !alias || busy) return;
-            setBusy('connect'); setErr('');
-            try {
-              const next = await rpc(sid, 'connect', { alias, force: true });
-              if (!next?.challenge) publish(sid, next);
-            } catch (e) { setErr(e?.message || String(e)); }
-            finally { setBusy(''); }
-          }
-
           const popGauge = (key, raw) => {
             const pct = Number(String(raw || '').match(/([0-9.]+)%/)?.[1]);
             const valid = Number.isFinite(pct);
@@ -2668,7 +2629,7 @@ window.__ModuleLoader__.load({
             },
             h(MenuSurface, { className: 'dss-pop-card' },
               h('div', { className: 'dss-pop-head' },
-                h(StateDot, { state: switching ? 'ongoing' : live ? 'success' : 'error', size: 8 }),
+                h(StateDot, { state: switching ? 'ongoing' : live ? 'done' : 'error', size: 8 }),
                 h('strong', { className: 'cut', style: { fontSize: 13.5, fontWeight: 600 } }, label),
                 status?.isolated && h(Tag, { tone: 'info' }, t('isolatedTag')),
                 collapsed && live && h('span', { className: 'dss-pop-mini cut' },
@@ -2703,37 +2664,14 @@ window.__ModuleLoader__.load({
                 h('div', { className: 'dss-pop-actions' },
                   h(Button, {
                     variant: 'outline', size: 'sm',
-                    icon: h(IconFolderFallback, { size: 13 }),
-                    onClick: () => openRightOrDesk(label, sid),
-                  }, t('openSideFiles')),
-                  h(Button, {
-                    variant: 'outline', size: 'sm',
                     icon: h(IconRightUpOutlineRegular, { size: 13 }),
                     onClick: () => openDesk(label, 'config', sid),
-                  }, t('hostDetails'))),
-                h('div', { className: 'dss-pop-subactions' },
-                  h(Button, {
-                    variant: 'ghost', size: 'sm',
-                    title: `ssh ${alias}`,
-                    icon: h(copied ? IconCheckOutlineRegular : IconCopyOutlineRegular, { size: 12 }),
-                    onClick: copyCmd,
-                  }, t(copied ? 'copied' : 'copySshCmd')),
-                  h(Button, {
-                    variant: 'ghost', size: 'sm', disabled: !!busy || !!switching,
-                    icon: h(IconWifiOutlineRegular, { size: 12 }),
-                    onClick: () => void reconnectCurrent(),
-                  }, t('swReconnect')),
-                  h(Button, {
-                    variant: 'ghost', size: 'sm', disabled: !!busy,
-                    icon: h(IconWifiOffOutlineRegular, { size: 12 }),
-                    onClick: () => void disconnectCurrent(),
-                  }, t('disconnect')))))),
+                  }, t('hostDetails')))))),
             document.body);
 
           return h(Fragment, null,
             h('span', { ref: anchorRef, className: 'dss-pop-anchor', 'aria-hidden': true }),
-            card,
-            confirmDialog);
+            card);
         }
 
         function SshRightPane({ deskId, sessionId, t }) {
@@ -2868,7 +2806,7 @@ window.__ModuleLoader__.load({
             },
           },
           h('div', { className: 'rp-head' },
-            h(StateDot, { state: 'success', size: 8 }),
+            h(StateDot, { state: 'done', size: 8 }),
             h('strong', { className: 'cut', style: { fontSize: 13.5 } }, alias),
             status?.isolated && h(Tag, { tone: 'info' }, t('isolatedTag')),
             h('span', { className: 'grow' }),

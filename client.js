@@ -193,7 +193,8 @@ window.__ModuleLoader__.load({
     };
 
     const css = `
-.sshDesk{--edge:var(--dsw-alias-border-l2,var(--dsw-alias-border-l3));--sub:var(--dsw-alias-label-secondary);--accent:var(--dsw-alias-link);--hover:var(--dsw-alias-interactive-bg-hover);--ok:var(--dsw-alias-state-success-primary);--warn:var(--dsw-alias-state-warning-primary,#d97706);--bad:var(--dsw-alias-state-error-primary);--mono:var(--ds-font-family-code,"Cascadia Mono","JetBrains Mono","SF Mono",Consolas,Menlo,monospace);font:inherit;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-primary)}
+.sshDesk{--edge:var(--dsw-alias-border-l2,rgba(0,0,0,.1));--sub:var(--dsw-alias-label-secondary);--accent:var(--dsw-alias-link);--hover:var(--dsw-alias-interactive-bg-hover);--ok:var(--dsw-alias-state-success-primary);--ok-text:#15803d;--warn:var(--dsw-alias-state-warn-primary,#d97706);--warn-text:var(--dsw-alias-state-warn-label,#b45309);--bad:var(--dsw-alias-state-error-primary);--surface-sub:var(--dsw-alias-card-fill,#f7f8fa);--sidebar-bg:var(--dsw-specific-sidebar-fill,#f9fafb);--track:rgba(15,23,42,.09);--card-shadow:0 1px 2px rgba(15,23,42,.04);--mono:var(--ds-font-family-code,"Cascadia Mono","JetBrains Mono","SF Mono",Consolas,Menlo,monospace);font:inherit;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-primary)}
+body[data-ds-dark-theme] .sshDesk{--ok-text:var(--dsw-alias-state-success-secondary,#4ed17e);--warn-text:var(--dsw-alias-state-warn-secondary,#f7ad31);--surface-sub:var(--dsw-alias-bg-layer-2);--sidebar-bg:color-mix(in srgb,var(--hover) 30%,transparent);--track:var(--edge);--card-shadow:none}
 .sshDesk *{box-sizing:border-box;min-width:0}
 .sshDesk.sshPage{display:grid;grid-template-rows:auto minmax(0,1fr);width:100%;height:100%;min-height:0;flex:1;overflow:hidden;container-type:inline-size}
 .sshDesk.sshDock{box-sizing:border-box;flex:none;width:calc(100% - var(--dsh-composer-side-clearance,16px)*2 - var(--dsh-composer-dock-inset,8px)*2);max-width:calc(var(--dsh-composer-card-max-width,760px) - var(--dsh-composer-dock-inset,8px)*2);max-height:46dvh;overflow:auto;padding:12px 16px;margin:0 auto 2px;background:var(--dsw-specific-menu,var(--dsw-alias-bg-layer-1));backdrop-filter:var(--dsw-menu-backdrop-filter,none);border:0.5px solid var(--dsw-alias-border-l1,var(--edge));border-radius:var(--dsw-radius-lg,14px);box-shadow:var(--dsw-elevation-panel,0 4px 18px rgba(0,0,0,.22));--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2);--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2)}
@@ -204,7 +205,7 @@ window.__ModuleLoader__.load({
 .sshDesk .bar-right{display:flex;align-items:center;gap:4px;justify-self:end}
 .sshDesk .mode-tabs{width:156px}
 .sshDesk .cols{display:grid;grid-template-columns:276px minmax(0,1fr);min-height:0}
-.sshDesk .hosts{display:flex;flex-direction:column;gap:8px;padding:12px 10px 10px;border-right:0.5px solid var(--edge);background:color-mix(in srgb,var(--hover) 30%,transparent);min-height:0}
+.sshDesk .hosts{display:flex;flex-direction:column;gap:8px;padding:12px 10px 10px;border-right:0.5px solid var(--edge);background:var(--sidebar-bg);min-height:0}
 .sshDesk .hosts-head{display:flex;align-items:center;gap:6px;padding:0 2px}.sshDesk .hosts-title{font-size:12px;font-weight:600;color:var(--sub);letter-spacing:.02em}
 .sshDesk .scroll{overflow:auto;overscroll-behavior:contain;min-height:0;padding:2px}
 .sshDesk .host-btn{display:flex;align-items:center;width:100%;justify-content:flex-start;text-align:left;padding:8px 9px;gap:9px;margin-bottom:2px;border:0;border-radius:var(--dsw-radius-md,8px);background:transparent;color:inherit;font:inherit;cursor:pointer;transition:background 80ms ease}
@@ -227,13 +228,13 @@ window.__ModuleLoader__.load({
 .sshDesk .rail-body{padding:12px;display:flex;flex-direction:column;gap:10px}
 .sshDesk .rail-empty{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .sshDesk .rail-muted{color:var(--sub);font-size:12px;line-height:1.5}
-.sshDesk .rail-gauges{display:flex;flex-direction:column;gap:8px;width:100%;padding:10px;border:0.5px solid var(--edge);border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-2);color:inherit;font:inherit;text-align:left;cursor:pointer;transition:border-color 120ms ease}
+.sshDesk .rail-gauges{display:flex;flex-direction:column;gap:8px;width:100%;padding:10px;border:0.5px solid var(--edge);border-radius:var(--dsw-radius-md,8px);background:var(--surface-sub);color:inherit;font:inherit;text-align:left;cursor:pointer;transition:border-color 120ms ease}
 .sshDesk .rail-gauges:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--edge))}
 .sshDesk .rail-gauges:focus-visible{outline:2px solid var(--dsw-focus-ring-color,var(--accent));outline-offset:1px}
 .sshDesk .rail-g{display:flex;flex-direction:column;gap:4px}
 .sshDesk .rail-g-top{display:flex;justify-content:space-between;gap:6px;font-size:11.5px;color:var(--sub);font-variant-numeric:tabular-nums}
 .sshDesk .rail-g-top b{color:var(--dsw-alias-label-primary);font-weight:600}
-.sshDesk .rail-bar{height:4px;border-radius:999px;background:var(--edge);overflow:hidden}
+.sshDesk .rail-bar{height:4px;border-radius:999px;background:var(--track);overflow:hidden}
 .sshDesk .rail-bar i{display:block;height:100%;border-radius:inherit;background:var(--ok);transition:width 180ms ease}
 .sshDesk .rail-bar i.mid{background:var(--warn)}.sshDesk .rail-bar i.high{background:var(--bad)}
 .sshDesk .rail-meta{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--sub);font-variant-numeric:tabular-nums}
@@ -249,7 +250,7 @@ window.__ModuleLoader__.load({
 .sshDesk .rail-kv-row+.rail-kv-row{border-top:0.5px solid color-mix(in srgb,var(--edge) 70%,transparent)}
 .sshDesk .rail-kv dt{color:var(--sub)}
 .sshDesk .rail-kv dd{margin:0;color:var(--dsw-alias-label-primary);text-align:right}
-.sshDesk .rail-kv dd.is-ok{color:var(--ok)}.sshDesk .rail-kv dd.is-muted{color:var(--sub);opacity:.75}.sshDesk .rail-kv dd.is-mono{font-family:var(--mono);font-size:11.5px}
+.sshDesk .rail-kv dd.is-ok{color:var(--ok-text)}.sshDesk .rail-kv dd.is-muted{color:var(--sub);opacity:.75}.sshDesk .rail-kv dd.is-mono{font-family:var(--mono);font-size:11.5px}
 .sshDesk .hero-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .sshDesk .hero-title{font-size:20px;line-height:28px;font-weight:600;margin:0;color:var(--dsw-alias-label-primary)}
 .sshDesk .hero-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;font-size:12.5px;line-height:1.5;font-variant-numeric:tabular-nums;color:var(--sub)}
@@ -270,12 +271,13 @@ window.__ModuleLoader__.load({
 .sshDesk .dsh-select-trigger:disabled{opacity:.5;cursor:default}
 .sshDesk .dsh-select-trigger .chev{display:inline-flex;flex:none;color:var(--sub);transition:transform 120ms ease}
 .sshDesk .dsh-select-trigger[aria-expanded=true] .chev{transform:rotate(180deg)}
-.sshDesk .auth-seg{display:grid;grid-template-columns:repeat(3,1fr);border-radius:var(--dsw-radius-md,10px);border:0.5px solid var(--edge);background:var(--dsw-alias-bg-layer-2);overflow:hidden}
+.sshDesk .auth-seg{display:grid;grid-template-columns:repeat(3,1fr);border-radius:var(--dsw-radius-md,10px);border:0.5px solid var(--edge);background:var(--surface-sub);overflow:hidden}
 .sshDesk .auth-seg-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:10px 8px;border:0;border-right:0.5px solid var(--edge);background:transparent;color:var(--sub);font:inherit;font-size:12.5px;cursor:pointer;transition:background 100ms ease,color 100ms ease}
 .sshDesk .auth-seg-btn:last-child{border-right:0}
 .sshDesk .auth-seg-btn:hover:not(:disabled){background:var(--hover);color:var(--dsw-alias-label-primary)}
-.sshDesk .auth-seg-btn[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 18%,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);font-weight:500}
-.sshDesk .pwd-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 12px;border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-2);border:0.5px solid var(--edge)}
+.sshDesk .auth-seg-btn[aria-pressed=true]{background:var(--dsw-alias-bg-layer-1);color:var(--accent);font-weight:600;box-shadow:0 1px 2px rgba(15,23,42,.07)}
+body[data-ds-dark-theme] .sshDesk .auth-seg-btn[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 18%,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);font-weight:500;box-shadow:none}
+.sshDesk .pwd-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 12px;border-radius:var(--dsw-radius-md,8px);background:var(--surface-sub);border:0.5px solid var(--edge)}
 .sshDesk .danger-btn{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border:0.5px solid color-mix(in srgb,var(--bad) 45%,transparent);border-radius:var(--dsw-radius-md,8px);background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad);font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;transition:background 100ms ease}
 .sshDesk .danger-btn:hover:not(:disabled){background:color-mix(in srgb,var(--bad) 24%,transparent)}
 .sshDesk .danger-btn:disabled{opacity:.45;cursor:default}
@@ -288,8 +290,8 @@ window.__ModuleLoader__.load({
 .sshDesk .code-txt{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--dsw-alias-label-primary)}
 .sshDesk .banner{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:var(--dsw-radius-md,8px);font-size:12px;border:0.5px solid var(--edge);background:var(--dsw-alias-bg-layer-1)}
 .sshDesk .banner.is-err{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 35%,transparent);background:color-mix(in srgb,var(--bad) 8%,transparent)}
-.sshDesk .banner.is-ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 35%,transparent);background:color-mix(in srgb,var(--ok) 8%,transparent)}
-.sshDesk .desk-card{border:0.5px solid var(--edge);border-radius:var(--dsw-radius-lg,12px);background:var(--dsw-alias-bg-layer-1);overflow:hidden}
+.sshDesk .banner.is-ok{color:var(--ok-text);border-color:color-mix(in srgb,var(--ok) 35%,transparent);background:color-mix(in srgb,var(--ok) 8%,transparent)}
+.sshDesk .desk-card{border:0.5px solid var(--edge);border-radius:var(--dsw-radius-lg,12px);background:var(--dsw-alias-bg-layer-1);box-shadow:var(--card-shadow);overflow:hidden}
 .sshDesk .desk-card.highlight{border-color:color-mix(in srgb,var(--accent) 55%,var(--edge))}
 .sshDesk .card-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 16px;border-bottom:0.5px solid var(--edge)}
 .sshDesk .card-title{font-size:13.5px;font-weight:600;color:var(--dsw-alias-label-primary)}
@@ -303,40 +305,40 @@ window.__ModuleLoader__.load({
 .sshDesk .full-input{width:100%}.sshDesk .full-input input[readonly]{color:var(--sub)}
 .sshDesk .cred-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.sshDesk .cred-row .secret-box{flex:1 1 240px}
 .sshDesk .policy-row{display:flex;align-items:center;justify-content:space-between;gap:16px}
-.sshDesk .sess-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-2);border:0.5px solid var(--edge)}
+.sshDesk .sess-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--dsw-radius-md,8px);background:var(--surface-sub);border:0.5px solid var(--edge)}
 .sshDesk .sess-id{font-size:12.5px;line-height:1.4;color:var(--dsw-alias-label-primary)}
 .sshDesk pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.7 var(--mono);margin:0;tab-size:4}
-.sshDesk .diff-box{padding:12px 14px;border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-2);border:0.5px solid var(--edge);max-height:420px;overflow:auto}
-.sshDesk .plus{color:var(--ok)}.sshDesk .minus{color:var(--bad)}
-.sshDesk .metrics-meta{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;padding:9px 12px;border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-2);border:0.5px solid var(--edge);font-size:12px;color:var(--sub)}
+.sshDesk .diff-box{padding:12px 14px;border-radius:var(--dsw-radius-md,8px);background:var(--surface-sub);border:0.5px solid var(--edge);max-height:420px;overflow:auto}
+.sshDesk .plus{color:var(--ok-text)}.sshDesk .minus{color:var(--bad)}
+.sshDesk .metrics-meta{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;padding:9px 12px;border-radius:var(--dsw-radius-md,8px);background:var(--surface-sub);border:0.5px solid var(--edge);font-size:12px;color:var(--sub)}
 .sshDesk .metrics-meta-item{display:inline-flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
 .sshDesk .metrics-meta-item b{color:var(--dsw-alias-label-primary);font-weight:500}
 .sshDesk .metrics-meta-sep{width:1px;height:12px;background:var(--edge)}
 .sshDesk .metrics-kernel{font-family:var(--mono);font-size:11.5px;color:var(--dsw-alias-label-primary)}
-.sshDesk .lat-good{color:var(--ok)}.sshDesk .lat-fair{color:var(--warn)}.sshDesk .lat-slow{color:var(--bad)}
+.sshDesk .lat-good{color:var(--ok-text)}.sshDesk .lat-fair{color:var(--warn-text)}.sshDesk .lat-slow{color:var(--bad)}
 .sshDesk .metrics-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.sshDesk .stat-tile{padding:10px 12px;border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-2);border:0.5px solid var(--edge)}
+.sshDesk .stat-tile{padding:10px 12px;border-radius:var(--dsw-radius-md,8px);background:var(--surface-sub);border:0.5px solid var(--edge)}
 .sshDesk .stat-label{font-size:11.5px;color:var(--sub)}.sshDesk .stat-val{font-size:14px;font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums}
 .sshDesk .gauge-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.sshDesk .gauge-card{padding:13px 14px;border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-2);border:0.5px solid var(--edge);display:flex;flex-direction:column;gap:9px}
+.sshDesk .gauge-card{padding:13px 14px;border-radius:var(--dsw-radius-md,8px);background:var(--surface-sub);border:0.5px solid var(--edge);display:flex;flex-direction:column;gap:9px}
 .sshDesk .gauge-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .sshDesk .gauge-title{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--dsw-alias-label-primary)}
-.sshDesk .gauge-lvl{font-size:11px;padding:0 5px;border-radius:4px;line-height:17px;background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
-.sshDesk .gauge-lvl.mid{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
+.sshDesk .gauge-lvl{font-size:11px;padding:0 5px;border-radius:4px;line-height:17px;background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok-text)}
+.sshDesk .gauge-lvl.mid{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn-text)}
 .sshDesk .gauge-lvl.high{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
 .sshDesk .gauge-pct{font-size:21px;line-height:24px;font-weight:600;font-variant-numeric:tabular-nums}
-.sshDesk .gauge-bar{height:5px;border-radius:999px;background:var(--edge);overflow:hidden}
+.sshDesk .gauge-bar{height:5px;border-radius:999px;background:var(--track);overflow:hidden}
 .sshDesk .gauge-bar i{display:block;height:100%;border-radius:999px;background:var(--ok);transition:width 200ms ease}
 .sshDesk .gauge-bar i.mid{background:var(--warn)}.sshDesk .gauge-bar i.high{background:var(--bad)}
 .sshDesk .gauge-sub{font-size:11.5px;line-height:1.45;color:var(--sub);font-variant-numeric:tabular-nums}
 .sshDesk .extra-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
-.sshDesk .json-area{width:100%;min-height:84px;resize:vertical;padding:8px 10px;border:0.5px solid var(--edge);border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:12px/1.5 var(--mono)}
+.sshDesk .json-area{width:100%;min-height:84px;resize:vertical;padding:8px 10px;border:0.5px solid var(--edge);border-radius:var(--dsw-radius-md,8px);background:var(--surface-sub);color:var(--dsw-alias-label-primary);font:12px/1.5 var(--mono)}
 .sshDesk .json-area:focus{outline:none;border-color:var(--accent)}
 .sshDesk .empty-card{padding:28px 16px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;color:var(--sub)}
 .sshDesk .auth{display:grid;gap:10px;max-width:560px;overflow-wrap:anywhere}.sshDesk.sshDock .auth,.sshDesk .desk-card .auth{max-width:none;width:100%;gap:9px}
 .sshDesk .auth-head{display:flex;align-items:center;gap:8px;min-height:26px}.sshDesk .target-tag{font-family:var(--mono);max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sshDesk .auth-prompt{font-size:12px;color:var(--sub);white-space:pre-wrap}
-.sshDesk .auth pre{padding:10px 12px;margin:2px 0;background:var(--dsw-alias-bg-layer-2);border:0.5px solid var(--edge);border-radius:var(--dsw-radius-md,8px)}
+.sshDesk .auth pre{padding:10px 12px;margin:2px 0;background:var(--surface-sub);border:0.5px solid var(--edge);border-radius:var(--dsw-radius-md,8px)}
 .sshDesk .secret-box{display:flex;align-items:center;gap:4px;height:32px;padding:0 4px 0 10px;border:0.5px solid var(--dsw-alias-border-l4,var(--edge));border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-1);transition:border-color 120ms ease}
 .sshDesk .secret-box:focus-within{border-color:var(--dsw-alias-state-business-primary,var(--accent))}
 .sshDesk .secret-box input{flex:1;min-width:0;border:0;outline:none;background:transparent;font:inherit;font-size:13px;color:var(--dsw-alias-label-primary)}
@@ -347,29 +349,32 @@ window.__ModuleLoader__.load({
 .sshDesk .dot-standby{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none}
 /* Topology Overview Map (Reference A + B fusion) */
 .sshDesk .overview-wrap{display:flex;flex-direction:column;min-height:0;height:100%;overflow:hidden}
-.sshDesk .overview-bar{width:100%;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:10px 16px;border-bottom:0.5px solid var(--edge);background:color-mix(in srgb,var(--hover) 22%,var(--dsw-alias-bg-base,transparent))}
+.sshDesk .overview-bar{width:100%;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:10px 16px;border-bottom:0.5px solid var(--edge);background:var(--sidebar-bg)}
 .sshDesk .overview-left{display:flex;align-items:center;gap:8px;justify-self:start}
 .sshDesk .overview-center{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-self:center}
 .sshDesk .overview-right{display:flex;align-items:center;gap:10px;justify-self:end}
 .sshDesk .overview-search{width:256px!important}
 .sshDesk .filter-chip{height:24px;padding:0 9px;border-radius:999px;border:0.5px solid var(--edge);background:transparent;color:var(--sub);font:inherit;font-size:11.5px;cursor:pointer;transition:background 80ms ease,color 80ms ease,border-color 80ms ease}
 .sshDesk .filter-chip:hover{color:var(--dsw-alias-label-primary);background:var(--hover)}
-.sshDesk .filter-chip.on{border-color:color-mix(in srgb,var(--ok) 50%,var(--edge));background:color-mix(in srgb,var(--ok) 12%,transparent);color:var(--ok);font-weight:500}
+.sshDesk .filter-chip.on{border-color:color-mix(in srgb,var(--ok) 50%,var(--edge));background:color-mix(in srgb,var(--ok) 12%,transparent);color:var(--ok-text);font-weight:500}
 .sshDesk .hub-sub{font-size:11px;color:var(--sub);opacity:.78;margin-top:-4px}
 .sshDesk .overview-ctrl{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--sub)}
-.sshDesk .mode-pill-group{display:inline-flex;align-items:center;padding:2px;border-radius:8px;border:0.5px solid var(--edge);background:var(--dsw-alias-bg-layer-1)}
+.sshDesk .mode-pill-group{display:inline-flex;align-items:center;padding:2px;border-radius:8px;border:0.5px solid var(--edge);background:var(--surface-sub)}
 .sshDesk .mode-pill{border:0;background:transparent;color:var(--sub);font:inherit;font-size:11.5px;padding:2px 8px;border-radius:6px;cursor:pointer;transition:background 80ms ease,color 80ms ease}
 .sshDesk .mode-pill:hover:not(:disabled){color:var(--dsw-alias-label-primary)}
-.sshDesk .mode-pill.on{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);font-weight:500}
+.sshDesk .mode-pill.on{background:var(--dsw-alias-bg-layer-1);color:var(--accent);font-weight:600;box-shadow:0 1px 2px rgba(15,23,42,.08)}
+body[data-ds-dark-theme] .sshDesk .mode-pill.on{background:color-mix(in srgb,var(--accent) 16%,transparent);font-weight:500;box-shadow:none}
 .sshDesk .overview-stat{font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums}
-.sshDesk .topo-scroll{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;padding:22px 24px 32px;background-image:radial-gradient(color-mix(in srgb,var(--sub) 18%,transparent) 1px,transparent 1px);background-size:20px 20px}
+.sshDesk .topo-scroll{flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;padding:22px 24px 32px;background-color:var(--sidebar-bg);background-image:radial-gradient(color-mix(in srgb,var(--sub) 22%,transparent) 1px,transparent 1px);background-size:20px 20px}
+body[data-ds-dark-theme] .sshDesk .topo-scroll{background-color:transparent;background-image:radial-gradient(color-mix(in srgb,var(--sub) 18%,transparent) 1px,transparent 1px)}
 .sshDesk .topo-stage{position:relative;width:100%;max-width:1100px;min-height:360px;margin:auto;flex:none;display:grid;grid-template-columns:minmax(220px,280px) 120px minmax(280px,380px);justify-content:space-between;align-items:center;gap:16px;padding:10px 8px}
 .sshDesk .topo-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 .sshDesk .topo-edge{fill:none;stroke-linecap:round;transition:stroke-opacity 150ms ease,stroke-width 150ms ease}
 .sshDesk .topo-edge.active{stroke:var(--ok);stroke-width:2}
 .sshDesk .topo-edge.isolated{stroke:var(--accent);stroke-width:2;stroke-dasharray:6 3}
 .sshDesk .topo-edge.standby{stroke:var(--sub);stroke-width:1.5;stroke-opacity:.65}
-.sshDesk .topo-edge.offline{stroke:var(--edge);stroke-width:1.1;stroke-dasharray:4 4;stroke-opacity:.32}
+.sshDesk .topo-edge.offline{stroke:color-mix(in srgb,var(--sub) 42%,transparent);stroke-width:1.1;stroke-dasharray:4 4;stroke-opacity:.55}
+body[data-ds-dark-theme] .sshDesk .topo-edge.offline{stroke:var(--edge);stroke-opacity:.32}
 .sshDesk .topo-edge.error{stroke:var(--bad);stroke-width:1.6;stroke-dasharray:4 3}
 .sshDesk .topo-edge.connecting{stroke:var(--warn);stroke-width:1.8;stroke-dasharray:5 3;animation:sshFlowDash 1.1s linear infinite}
 .sshDesk .topo-edge.dim{stroke-opacity:.14}
@@ -382,11 +387,13 @@ window.__ModuleLoader__.load({
 .sshDesk .topo-col{position:relative;z-index:1;display:flex;flex-direction:column;gap:9px}
 .sshDesk .topo-col-label{font-size:11.5px;color:var(--sub);opacity:.78;font-weight:500;padding-left:4px;margin-bottom:2px}
 .sshDesk .topo-hub-col{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
-.sshDesk .topo-hub{width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--edge);box-shadow:0 4px 20px color-mix(in srgb,var(--dsw-alias-bg-mask-1,rgba(0,0,0,.35)) 40%,transparent);color:var(--dsw-alias-label-primary)}
+.sshDesk .topo-hub{width:58px;height:58px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--edge);box-shadow:var(--dsw-elevation-soft,0 2px 10px rgba(15,23,42,.08));color:var(--dsw-alias-label-primary)}
+body[data-ds-dark-theme] .sshDesk .topo-hub{box-shadow:0 4px 20px rgba(0,0,0,.38)}
 .sshDesk .topo-hub.live{border-color:color-mix(in srgb,var(--ok) 55%,var(--edge));color:var(--ok)}
-.sshDesk .topo-node{display:flex;align-items:center;gap:9px;padding:9px 12px;border-radius:12px;border:0.5px solid var(--edge);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);transition:border-color 120ms ease,background 120ms ease,opacity 120ms ease}
-.sshDesk .topo-node.offline{opacity:.68}.sshDesk .topo-node.offline:hover{opacity:1}
-.sshDesk .topo-node.clickable{cursor:pointer}.sshDesk .topo-node.clickable:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--edge));background:var(--dsw-alias-bg-layer-2)}
+.sshDesk .topo-node{display:flex;align-items:center;gap:9px;padding:9px 12px;border-radius:12px;border:0.5px solid var(--edge);background:var(--dsw-alias-bg-layer-1);box-shadow:var(--card-shadow);color:var(--dsw-alias-label-primary);transition:border-color 120ms ease,background 120ms ease,opacity 120ms ease}
+.sshDesk .topo-node.offline{opacity:.78}.sshDesk .topo-node.offline:hover{opacity:1}
+body[data-ds-dark-theme] .sshDesk .topo-node.offline{opacity:.68}
+.sshDesk .topo-node.clickable{cursor:pointer}.sshDesk .topo-node.clickable:hover{border-color:color-mix(in srgb,var(--accent) 45%,var(--edge));background:var(--dsw-alias-card-fill-hover,var(--dsw-alias-bg-layer-2))}
 .sshDesk .topo-node.active{border-color:color-mix(in srgb,var(--ok) 48%,var(--edge))}
 .sshDesk .topo-node.isolated{border-color:color-mix(in srgb,var(--accent) 52%,var(--edge))}
 .sshDesk .topo-node.standby{border-color:color-mix(in srgb,var(--accent) 38%,var(--edge))}
@@ -403,7 +410,8 @@ window.__ModuleLoader__.load({
 .sshDesk .sftp-path{flex:1 1 260px}
 .sshDesk .sftp-drop{transition:border-color 120ms ease,background 120ms ease}
 .sshDesk .sftp-drop.over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--dsw-alias-bg-layer-1))}
-.sshDesk .sftp-list{display:flex;flex-direction:column;max-height:420px;overflow:auto}
+.sshDesk .sftp-list{display:flex;flex-direction:column;max-height:420px;overflow:auto;transition:opacity 120ms ease}
+.sshDesk .sftp-list.is-loading{opacity:.54;pointer-events:none}
 .sshDesk .sftp-row{display:grid;grid-template-columns:20px minmax(0,1fr) 82px 132px auto;align-items:center;gap:10px;padding:7px 12px;border-bottom:0.5px solid var(--edge);font-size:12.5px}
 .sshDesk .sftp-row:last-child{border-bottom:0}
 .sshDesk .sftp-row.dir{cursor:pointer}.sshDesk .sftp-row.dir:hover{background:var(--hover)}
@@ -419,7 +427,7 @@ window.__ModuleLoader__.load({
 .sshTool-meta{margin-left:6px;font:11px/16px var(--ds-font-family-code,"Cascadia Mono","JetBrains Mono",Consolas,monospace);color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}
 .sshTool-exit{margin-left:6px;padding:0 5px;border-radius:4px;font:11px/16px var(--ds-font-family-code,"Cascadia Mono","JetBrains Mono",Consolas,monospace);background:color-mix(in srgb,var(--dsw-alias-state-error-primary,#ef4444) 16%,transparent);color:var(--dsw-alias-state-error-primary,#ef4444)}
 .sshTool-body{padding:6px 0 4px 22px}
-.sshTool-pre{margin:0;padding:10px 12px;border-radius:var(--dsw-radius-md,8px);border:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);font:12px/1.6 var(--ds-font-family-code,"Cascadia Mono","JetBrains Mono",Consolas,monospace);white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;color:var(--dsw-alias-label-primary)}
+.sshTool-pre{margin:0;padding:10px 12px;border-radius:var(--dsw-radius-md,8px);border:0.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-markdown-code-block,var(--dsw-alias-bg-layer-2));font:12px/1.6 var(--ds-font-family-code,"Cascadia Mono","JetBrains Mono",Consolas,monospace);white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;color:var(--dsw-alias-label-primary)}
 @container(max-width:740px){.sshDesk .cols{grid-template-columns:100%;grid-template-rows:auto minmax(0,1fr)}.sshDesk .hosts{padding:8px;border-right:none;border-bottom:0.5px solid var(--edge);gap:6px}.sshDesk .hosts .scroll{display:flex;gap:6px}.sshDesk .host-btn{width:auto;max-width:160px;flex:none;padding:5px 8px}.sshDesk .host-btn .host-sub{display:none}.sshDesk .detail-pane{padding:14px}.sshDesk .grid-primary,.sshDesk .grid-secondary,.sshDesk .metrics-summary,.sshDesk .gauge-grid{grid-template-columns:1fr}.sshDesk .field-code{display:none}.sshDesk .bar{display:flex;flex-wrap:wrap;justify-content:space-between;padding:8px 10px}.sshDesk .topo-stage{grid-template-columns:1fr;gap:20px}.sshDesk .topo-svg{display:none}}
 /* Composer Switcher */
 .dss-trigger-wrap{display:inline-flex;min-width:0}
@@ -432,7 +440,7 @@ window.__ModuleLoader__.load({
 .dss-trigger[aria-expanded=true] .chev{transform:rotate(180deg)}
 .dss-portal{--ds-sep:var(--dsw-alias-border-l1,var(--dsw-alias-border-l3));--ds-muted:var(--dsw-alias-label-secondary);--ds-hover:var(--dsw-alias-interactive-bg-hover);--ds-accent:var(--dsw-alias-link);--ds-warn:var(--dsw-alias-state-error-primary);position:fixed;inset:auto;z-index:1100;font:inherit;font-size:13px;line-height:1.45;color:var(--dsw-alias-label-primary)}
 .dss-portal *{box-sizing:border-box;min-width:0}
-.dss-pane{max-height:var(--ds-height);border:0;box-shadow:var(--dsw-elevation-prominent,0 8px 28px rgba(0,0,0,.35));--dsw-elevation-stroke-color:var(--dsw-alias-border-l1);--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2);--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2);overflow-wrap:anywhere}
+.dss-pane{max-height:var(--ds-height);border:0;box-shadow:var(--dsw-elevation-prominent,0 8px 28px rgba(0,0,0,.16));--dsw-elevation-stroke-color:var(--dsw-alias-border-l2);--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2);--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2);overflow-wrap:anywhere}
 .dss-pane:not(.dss-main){overflow-y:auto;overscroll-behavior:contain;padding:6px}
 .dss-main{display:flex;flex-direction:column;overflow:hidden}
 .dss-head{flex:none;padding:6px 6px 4px;border-bottom:0.5px solid var(--ds-sep);display:flex;flex-direction:column;gap:4px}
@@ -468,23 +476,25 @@ window.__ModuleLoader__.load({
 .dss-info.clickable:hover{background:var(--ds-hover)}
 .dss-header-pill{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px;border-radius:999px;border:0.5px solid var(--dsw-alias-border-l2,rgba(128,128,128,.25));background:color-mix(in srgb,var(--dsw-alias-state-success-primary,#22c55e) 8%,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:1;font-variant-numeric:tabular-nums;cursor:pointer;transition:background 80ms ease,border-color 80ms ease;max-width:280px}
 .dss-header-pill:hover{border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary,#22c55e) 55%,var(--dsw-alias-border-l2));background:color-mix(in srgb,var(--dsw-alias-state-success-primary,#22c55e) 14%,var(--dsw-alias-bg-layer-1))}
-.dss-header-pill.connecting{background:color-mix(in srgb,var(--dsw-alias-state-warning-primary,#d97706) 10%,var(--dsw-alias-bg-layer-1))}
+.dss-header-pill.connecting{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#d97706) 10%,var(--dsw-alias-bg-layer-1))}
 .dss-header-pill .pill-meta{color:var(--dsw-alias-label-secondary);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dss-header-pill .pill-iso{padding:1px 5px;border-radius:4px;font-size:10.5px;background:color-mix(in srgb,var(--dsw-alias-link,#3b82f6) 16%,transparent);color:var(--dsw-alias-link,#3b82f6)}
 .dss-header-pill[aria-expanded=true]{border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary,#22c55e) 60%,var(--dsw-alias-border-l2));background:color-mix(in srgb,var(--dsw-alias-state-success-primary,#22c55e) 15%,var(--dsw-alias-bg-layer-1))}
 .dss-pop{position:fixed;z-index:40;width:272px;max-width:calc(100vw - 24px);font:inherit;font-size:12px;line-height:1.45;color:var(--dsw-alias-label-primary)}
 .dss-pop *{box-sizing:border-box;min-width:0}
-.dss-pop-card{padding:10px 12px;display:flex;flex-direction:column;gap:8px;border:0;box-shadow:var(--dsw-elevation-panel,0 6px 22px rgba(0,0,0,.32));--dsw-elevation-stroke-color:var(--dsw-alias-border-l1)}
+.dss-pop-card{padding:10px 12px;display:flex;flex-direction:column;gap:8px;border:0;box-shadow:var(--dsw-elevation-panel,0 6px 22px rgba(15,23,42,.12));--dsw-elevation-stroke-color:var(--dsw-alias-border-l2)}
 .dss-pop-head{display:flex;align-items:center;gap:6px}
 .dss-pop-kernel{font-family:var(--ds-font-family-code,"Cascadia Mono","JetBrains Mono",Consolas,monospace);font-size:11px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dss-pop-gauges{display:flex;flex-direction:column;gap:6px;padding:8px 9px;border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-2);border:0.5px solid var(--dsw-alias-border-l2,rgba(128,128,128,.2))}
+.dss-pop-gauges{display:flex;flex-direction:column;gap:6px;padding:8px 9px;border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-card-fill,#f7f8fa);border:0.5px solid var(--dsw-alias-border-l2,rgba(128,128,128,.2))}
+body[data-ds-dark-theme] .dss-pop-gauges{background:var(--dsw-alias-bg-layer-2)}
 .dss-pop-g{display:flex;flex-direction:column;gap:3px}
 .dss-pop-g-top{display:flex;align-items:baseline;justify-content:space-between;gap:6px;font-size:11px;font-variant-numeric:tabular-nums}
 .dss-pop-g-top span{color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dss-pop-g-top b{color:var(--dsw-alias-label-primary);font-weight:600;flex:none}
-.dss-pop-bar{height:4px;border-radius:999px;background:var(--dsw-alias-border-l2,rgba(128,128,128,.22));overflow:hidden}
+.dss-pop-bar{height:4px;border-radius:999px;background:rgba(15,23,42,.09);overflow:hidden}
+body[data-ds-dark-theme] .dss-pop-bar{background:var(--dsw-alias-border-l2,rgba(255,255,255,.14))}
 .dss-pop-bar i{display:block;height:100%;border-radius:999px;background:var(--dsw-alias-state-success-primary,#22c55e);transition:width 180ms ease}
-.dss-pop-bar i.mid{background:var(--dsw-alias-state-warning-primary,#d97706)}
+.dss-pop-bar i.mid{background:var(--dsw-alias-state-warn-primary,#d97706)}
 .dss-pop-bar i.high{background:var(--dsw-alias-state-error-primary,#ef4444)}
 .dss-pop-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums;flex-wrap:wrap}
 .dss-pop-actions{display:flex}
@@ -495,7 +505,7 @@ window.__ModuleLoader__.load({
 .sshRightPane .rp-head{display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:0.5px solid var(--edge);flex:none}
 .sshRightPane .rp-body{flex:1 1 auto;min-height:0;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:12px}
 .sshRightPane .rp-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.sshRightPane .rp-metric-box{padding:7px 8px;border-radius:8px;background:var(--dsw-alias-bg-layer-1);border:0.5px solid var(--edge);display:flex;flex-direction:column;gap:4px}
+.sshRightPane .rp-metric-box{padding:7px 8px;border-radius:8px;background:var(--surface-sub);border:0.5px solid var(--edge);display:flex;flex-direction:column;gap:4px}
 .sshRightPane .rp-metric-top{display:flex;align-items:baseline;justify-content:space-between;font-size:11px;color:var(--sub)}
 .sshRightPane .rp-metric-top b{font-size:13px;color:var(--dsw-alias-label-primary);font-variant-numeric:tabular-nums}
 .sshRightPane .sftp-row{grid-template-columns:18px minmax(0,1fr) 62px auto;padding:6px 8px;gap:6px;font-size:12px}
@@ -1452,6 +1462,9 @@ window.__ModuleLoader__.load({
           const [credSaved, setCredSaved] = useState(null);
           const [copiedCmd, setCopiedCmd] = useState(false);
           const [sftpState, setSftpState] = useState({ path: '', input: '', parent: '', entries: [], truncated: false, loadedFor: '' });
+          const [sftpBusy, setSftpBusy] = useState(''), [sftpError, setSftpError] = useState(''), [sftpNotice, setSftpNotice] = useState('');
+          const [metricsBusy, setMetricsBusy] = useState(false), [metricsError, setMetricsError] = useState('');
+          const sftpReqRef = useRef(0), metricsReqRef = useRef(0);
           const [dragOver, setDragOver] = useState(false);
           const fileInputRef = useRef(null);
           const [askConfirm, confirmDialog] = useConfirm(t);
@@ -1499,8 +1512,10 @@ window.__ModuleLoader__.load({
           }, [alias, changed, overview?.vault, entry?.missing]);
 
           function choose(name, targetPage = 'config') {
+            sftpReqRef.current++; metricsReqRef.current++;
             setAlias(name); setDraft({}); setPreview(null); setSample(null); autoSampleKey.current = ''; railSampleKey.current = '';
             setSftpState({ path: '', input: '', parent: '', entries: [], truncated: false, loadedFor: '' });
+            setSftpBusy(''); setSftpError(''); setSftpNotice(''); setMetricsBusy(false); setMetricsError('');
             setPage(targetPage); setFocusAuth(false); setFailure(''); setNotice('');
           }
           async function guardDiscard(fn) {
@@ -1763,37 +1778,52 @@ window.__ModuleLoader__.load({
               setTimeout(() => setCopiedCmd(false), 1800);
             }).catch(() => {});
           }
-          function loadDir(targetPath) {
-            if (!alias) return;
-            return run('sftp', async () => {
-              const data = await manage('listDir', { alias, path: targetPath || '.', ...(sourceAgentId ? { agentId: sourceAgentId } : {}) });
-              return () => setSftpState({
+          async function loadDir(targetPath) {
+            const target = alias;
+            if (!target) return;
+            const req = ++sftpReqRef.current;
+            setSftpBusy('list'); setSftpError(''); setSftpNotice('');
+            try {
+              const data = await manage('listDir', { alias: target, path: targetPath || '.', ...(sourceAgentId ? { agentId: sourceAgentId } : {}) });
+              if (sftpReqRef.current !== req || aliasRef.current !== target) return;
+              setSftpState({
                 path: data.path, input: data.path, parent: data.parent || '',
-                entries: data.entries || [], truncated: !!data.truncated, loadedFor: alias,
+                entries: data.entries || [], truncated: !!data.truncated, loadedFor: target,
               });
-            });
+            } catch (err) {
+              if (sftpReqRef.current === req && aliasRef.current === target) setSftpError(err?.message || String(err));
+            } finally {
+              if (sftpReqRef.current === req) setSftpBusy('');
+            }
           }
-          function downloadRemote(item) {
-            if (!alias || !sftpState.path || busy) return;
+          async function downloadRemote(item) {
+            const target = alias;
+            if (!target || !sftpState.path || sftpBusy) return;
             const fullPath = sftpState.path === '/' ? `/${item.name}` : `${sftpState.path}/${item.name}`;
-            run('sftp', async () => {
-              const res = await manage('downloadFile', { alias, path: fullPath, ...(sourceAgentId ? { agentId: sourceAgentId } : {}) });
-              return () => {
-                const raw = atob(res.base64);
-                const bytes = new Uint8Array(raw.length);
-                for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-                const url = URL.createObjectURL(new Blob([bytes]));
-                const a = document.createElement('a');
-                a.href = url; a.download = res.name || item.name;
-                document.body.appendChild(a); a.click(); a.remove();
-                setTimeout(() => URL.revokeObjectURL(url), 5000);
-                setNotice(`${t('downloadedOk')}: ${res.name}`);
-              };
-            });
+            const req = ++sftpReqRef.current;
+            setSftpBusy('download'); setSftpError(''); setSftpNotice('');
+            try {
+              const res = await manage('downloadFile', { alias: target, path: fullPath, ...(sourceAgentId ? { agentId: sourceAgentId } : {}) });
+              if (sftpReqRef.current !== req || aliasRef.current !== target) return;
+              const raw = atob(res.base64);
+              const bytes = new Uint8Array(raw.length);
+              for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+              const url = URL.createObjectURL(new Blob([bytes]));
+              const a = document.createElement('a');
+              a.href = url; a.download = res.name || item.name;
+              document.body.appendChild(a); a.click(); a.remove();
+              setTimeout(() => URL.revokeObjectURL(url), 5000);
+              setSftpNotice(`${t('downloadedOk')}: ${res.name}`);
+            } catch (err) {
+              if (sftpReqRef.current === req && aliasRef.current === target) setSftpError(err?.message || String(err));
+            } finally {
+              if (sftpReqRef.current === req) setSftpBusy('');
+            }
           }
           async function uploadLocalFile(fileObj) {
-            if (!fileObj || !alias || busy) return;
-            if (fileObj.size > 8 * 1024 * 1024) { setFailure(t('fileTooLarge')); return; }
+            const target = alias;
+            if (!fileObj || !target || sftpBusy) return;
+            if (fileObj.size > 8 * 1024 * 1024) { setSftpError(t('fileTooLarge')); return; }
             const exists = sftpState.entries.some(e => e.name === fileObj.name);
             let overwrite = false;
             if (exists) {
@@ -1812,20 +1842,25 @@ window.__ModuleLoader__.load({
             }
             const base64 = btoa(bin);
             const targetDir = sftpState.path || entry?.defaultCwd || '.';
-            run('sftp', async () => {
+            const req = ++sftpReqRef.current;
+            setSftpBusy('upload'); setSftpError(''); setSftpNotice('');
+            try {
               const up = await manage('uploadFile', {
-                alias, dir: targetDir, name: fileObj.name, base64, overwrite,
+                alias: target, dir: targetDir, name: fileObj.name, base64, overwrite,
                 ...(sourceAgentId ? { agentId: sourceAgentId } : {}),
               });
-              const data = await manage('listDir', { alias, path: targetDir, ...(sourceAgentId ? { agentId: sourceAgentId } : {}) });
-              return () => {
-                setSftpState({
-                  path: data.path, input: data.path, parent: data.parent || '',
-                  entries: data.entries || [], truncated: !!data.truncated, loadedFor: alias,
-                });
-                setNotice(`${t('uploadedOk')}: ${up.path}`);
-              };
-            });
+              const data = await manage('listDir', { alias: target, path: targetDir, ...(sourceAgentId ? { agentId: sourceAgentId } : {}) });
+              if (sftpReqRef.current !== req || aliasRef.current !== target) return;
+              setSftpState({
+                path: data.path, input: data.path, parent: data.parent || '',
+                entries: data.entries || [], truncated: !!data.truncated, loadedFor: target,
+              });
+              setSftpNotice(`${t('uploadedOk')}: ${up.path}`);
+            } catch (err) {
+              if (sftpReqRef.current === req && aliasRef.current === target) setSftpError(err?.message || String(err));
+            } finally {
+              if (sftpReqRef.current === req) setSftpBusy('');
+            }
           }
           function saveCustomMetrics() {
             let parsed;
@@ -1842,17 +1877,23 @@ window.__ModuleLoader__.load({
               };
             });
           }
-          function stats() {
-            run('metrics', async () => {
-              const ticketAtStart = pending.current;
-              try {
-                const data = await manage('metrics', { alias, ...(sourceAgentId ? { agentId: sourceAgentId } : {}) });
-                return () => setSample({ data, time: new Date().toLocaleTimeString() });
-              } finally {
-                const ov = await manage('overview', {}).catch(() => undefined);
-                if (pending.current === ticketAtStart && ov) setOverview(ov);
+          async function stats() {
+            const target = alias;
+            if (!target) return;
+            const req = ++metricsReqRef.current;
+            setMetricsBusy(true); setMetricsError('');
+            try {
+              const data = await manage('metrics', { alias: target, ...(sourceAgentId ? { agentId: sourceAgentId } : {}) });
+              if (metricsReqRef.current === req && aliasRef.current === target) {
+                setSample({ data, time: new Date().toLocaleTimeString() });
               }
-            });
+            } catch (err) {
+              if (metricsReqRef.current === req && aliasRef.current === target) setMetricsError(err?.message || String(err));
+            } finally {
+              if (metricsReqRef.current === req) setMetricsBusy(false);
+              const ov = await manage('overview', {}).catch(() => undefined);
+              if (metricsReqRef.current === req && ov) setOverview(ov);
+            }
           }
 
           useEffect(() => {
@@ -2195,10 +2236,11 @@ window.__ModuleLoader__.load({
                   sample && h(Tag, { tone: 'neutral' }, t('updated') + ' ' + sample.time),
                   space,
                   connected && h(Button, {
-                    variant: d ? 'outline' : 'primary', size: 'sm', disabled: !!busy, onClick: stats,
-                    icon: h(IconRefreshOutlineRegular, { size: 14 }),
+                    variant: d ? 'outline' : 'primary', size: 'sm', disabled: !!busy || metricsBusy, onClick: stats,
+                    icon: metricsBusy ? h(StateDot, { state: 'ongoing', size: 12 }) : h(IconRefreshOutlineRegular, { size: 14 }),
                   }, d ? t('swRefresh') : t('sample'))),
                 h('div', { className: 'card-body' },
+                  metricsError && h('div', { className: 'banner is-err', role: 'alert' }, metricsError),
                   !connected
                     ? h('div', { className: 'empty-card' },
                       h(IconGaugeOutlineRegular, { size: 22 }),
@@ -2206,9 +2248,9 @@ window.__ModuleLoader__.load({
                       h(Button, { variant: 'primary', size: 'sm', disabled: !!busy || dirty, onClick: () => connection('connect', alias) }, t('connectNow')))
                     : !d
                       ? h('div', { className: 'empty-card' },
-                        busy === 'metrics' ? h(StateDot, { state: 'ongoing', size: 18 }) : null,
-                        h('div', null, busy === 'metrics' ? t('busy') : t('help')),
-                        busy !== 'metrics' && h(Button, { variant: 'primary', size: 'sm', disabled: !!busy, onClick: stats, icon: h(IconRefreshOutlineRegular, { size: 14 }) }, t('sample')))
+                        metricsBusy ? h(StateDot, { state: 'ongoing', size: 18 }) : null,
+                        h('div', null, metricsBusy ? t('busy') : t('help')),
+                        !metricsBusy && h(Button, { variant: 'primary', size: 'sm', disabled: !!busy, onClick: stats, icon: h(IconRefreshOutlineRegular, { size: 14 }) }, t('sample')))
                       : h(Fragment, null,
                         h('div', { className: 'metrics-meta' },
                           h('span', { className: 'metrics-meta-item', title: d.os },
@@ -2262,7 +2304,7 @@ window.__ModuleLoader__.load({
               onDrop: e => {
                 e.preventDefault();
                 setDragOver(false);
-                if (!connected || busy) return;
+                if (!connected || busy || sftpBusy) return;
                 const fileObj = e.dataTransfer?.files?.[0];
                 if (fileObj) void uploadLocalFile(fileObj);
               },
@@ -2281,14 +2323,14 @@ window.__ModuleLoader__.load({
                 },
               }),
               connected && h(Button, {
-                variant: 'outline', size: 'sm', disabled: !!busy,
-                icon: h(IconUploadOutlineRegular, { size: 13 }),
+                variant: 'outline', size: 'sm', disabled: !!busy || !!sftpBusy,
+                icon: sftpBusy === 'upload' ? h(StateDot, { state: 'ongoing', size: 12 }) : h(IconUploadOutlineRegular, { size: 13 }),
                 onClick: () => fileInputRef.current?.click(),
               }, t('uploadFile')),
               connected && h(Button, {
-                variant: 'ghost', size: 'sm', className: 'icon-only', disabled: !!busy,
+                variant: 'ghost', size: 'sm', className: 'icon-only', disabled: !!busy || !!sftpBusy,
                 title: t('swRefresh'), 'aria-label': t('swRefresh'),
-                icon: h(IconRefreshOutlineRegular, { size: 14 }),
+                icon: sftpBusy === 'list' ? h(StateDot, { state: 'ongoing', size: 12 }) : h(IconRefreshOutlineRegular, { size: 14 }),
                 onClick: () => void loadDir(sftpState.path || entry?.defaultCwd || '.'),
               })),
             !connected
@@ -2300,10 +2342,10 @@ window.__ModuleLoader__.load({
                 h('div', { className: 'card-body', style: { paddingBottom: 10 } },
                   h('form', {
                     className: 'sftp-bar',
-                    onSubmit: e => { e.preventDefault(); void loadDir(sftpState.input.trim() || '.'); },
+                    onSubmit: e => { e.preventDefault(); if (!sftpBusy) void loadDir(sftpState.input.trim() || '.'); },
                   },
                   h(Button, {
-                    variant: 'outline', size: 'sm', disabled: !!busy || !sftpState.parent,
+                    variant: 'outline', size: 'sm', disabled: !!busy || !!sftpBusy || !sftpState.parent,
                     icon: h(IconChevronLeftOutlineRegular, { size: 13 }),
                     onClick: () => void loadDir(sftpState.parent),
                   }, t('parentDir')),
@@ -2312,10 +2354,12 @@ window.__ModuleLoader__.load({
                     placeholder: entry?.defaultCwd || '~',
                     onChange: e => setSftpState(s => ({ ...s, input: e.target.value })),
                   })),
+                  sftpError && h('div', { className: 'banner is-err', role: 'alert' }, sftpError),
+                  !sftpError && sftpNotice && h('div', { className: 'banner is-ok', role: 'status' }, sftpNotice),
                   h('small', null, t('dropUploadHint'))),
                 !sftpState.entries.length
-                  ? h('div', { className: 'empty-card' }, busy === 'sftp' ? t('busy') : t('emptyDir'))
-                  : h('div', { className: 'sftp-list' },
+                  ? h('div', { className: 'empty-card' }, sftpBusy ? t('busy') : t('emptyDir'))
+                  : h('div', { className: 'sftp-list' + (sftpBusy === 'list' ? ' is-loading' : '') },
                     sftpState.entries.map(item => {
                       const isDir = item.kind === 'dir';
                       const nextPath = sftpState.path === '/' ? `/${item.name}` : `${sftpState.path}/${item.name}`;
@@ -2323,7 +2367,7 @@ window.__ModuleLoader__.load({
                       return h('div', {
                         key: item.name,
                         className: 'sftp-row' + (isDir ? ' dir' : ''),
-                        onClick: () => { if (isDir && !busy) void loadDir(nextPath); },
+                        onClick: () => { if (isDir && !busy && !sftpBusy) void loadDir(nextPath); },
                       },
                       isDir ? h(IconFolderFallback, { size: 15 }) : h(IconFileFallback, { size: 15 }),
                       h('span', { className: 'sftp-name', title: item.name }, item.name + (isDir ? '/' : item.kind === 'link' ? ' @' : '')),
@@ -2331,10 +2375,10 @@ window.__ModuleLoader__.load({
                       h('span', { className: 'sftp-meta' }, mtimeText),
                       !isDir
                         ? h(Button, {
-                          variant: 'ghost', size: 'sm', className: 'icon-only', disabled: !!busy,
+                          variant: 'ghost', size: 'sm', className: 'icon-only', disabled: !!busy || !!sftpBusy,
                           title: t('downloadFile'), 'aria-label': t('downloadFile'),
                           icon: h(IconDownloadOutlineRegular, { size: 13 }),
-                          onClick: e => { e.stopPropagation(); downloadRemote(item); },
+                          onClick: e => { e.stopPropagation(); void downloadRemote(item); },
                         })
                         : h('span', { style: { width: 28 } }));
                     }))));
@@ -2390,13 +2434,18 @@ window.__ModuleLoader__.load({
 
           const hostStatusTag = () => {
             const ps = entry?.poolState || 'offline';
+            const ch = entry?.activeChannels || 0;
+            const chSuffix = ch > 0 ? ` · ${ch} ${t('channels')}` : '';
             const tone = ps === 'active' ? 'success' : ps === 'standby' ? 'info' : ps === 'connecting' ? 'warning' : ps === 'error' ? 'danger' : 'neutral';
-            const label = ps === 'active' ? `${t('stateActive')} · ${entry.sessions.length} ${t('sessionBadge')}`
-              : ps === 'standby' ? t('stateStandby')
+            const label = ps === 'active' ? `${t('stateActive')} · ${entry.sessions.length} ${t('sessionBadge')}${chSuffix}`
+              : ps === 'standby' ? `${t('stateStandby')}${chSuffix}`
               : ps === 'connecting' ? t('connecting')
               : ps === 'error' ? t('error')
               : t('stateOffline');
-            return h(Tag, { tone }, h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 5 } },
+            return h(Tag, { tone }, h('span', {
+              title: connected ? `${t('channels')}: ${ch}` : undefined,
+              style: { display: 'inline-flex', alignItems: 'center', gap: 5 },
+            },
               ps === 'standby' ? h('span', { className: 'dot-standby' }) : h(StateDot, { state: dotState(ps, null, ''), size: ps === 'connecting' ? 11 : 7 }),
               label));
           };
@@ -2508,8 +2557,7 @@ window.__ModuleLoader__.load({
                               h('h2', { className: 'hero-title cut', title: alias }, alias || t('add')),
                               alias && hostStatusTag()),
                             entry && h('div', { className: 'hero-meta' },
-                              h('span', null, endpointLabel),
-                              connected && h(Tag, { tone: 'neutral' }, `${t('channels')} ${entry.activeChannels || 0}`))),
+                              h('span', null, endpointLabel))),
                           alias && h('div', { className: 'hero-actions' },
                             !entry?.missing && h(Button, {
                               variant: 'ghost', size: 'sm',

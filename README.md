@@ -1,8 +1,7 @@
-# dsh-ssh
+# DSH 原生SSH连接
 > `Pi Agent `实现 请看我的 [pi-extensions](https://github.com/whitejoce/pi-extensions) !
+
 DeepSeek Harness (DSH) 的 SSH 主机管理、连接池复用与会话级 SSH/SFTP 工具插件。
-
-
 
 ## 效果预览
 

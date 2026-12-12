@@ -429,24 +429,26 @@ window.__ModuleLoader__.load({
 .dss-header-pill .pill-meta{color:var(--dsw-alias-label-secondary);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dss-header-pill .pill-iso{padding:1px 5px;border-radius:4px;font-size:10.5px;background:color-mix(in srgb,var(--dsw-alias-link,#3b82f6) 16%,transparent);color:var(--dsw-alias-link,#3b82f6)}
 .dss-header-pill[aria-expanded=true]{border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary,#22c55e) 60%,var(--dsw-alias-border-l2));background:color-mix(in srgb,var(--dsw-alias-state-success-primary,#22c55e) 15%,var(--dsw-alias-bg-layer-1))}
-.dss-pop{position:fixed;z-index:1120;width:324px;max-width:calc(100vw - 24px);font:inherit;font-size:12.5px;line-height:1.45;color:var(--dsw-alias-label-primary)}
+.dss-pop{position:fixed;z-index:40;width:272px;max-width:calc(100vw - 24px);font:inherit;font-size:12px;line-height:1.45;color:var(--dsw-alias-label-primary)}
 .dss-pop *{box-sizing:border-box;min-width:0}
-.dss-pop-card{padding:12px 14px;display:flex;flex-direction:column;gap:10px;border:0;box-shadow:var(--dsw-elevation-prominent,0 10px 30px rgba(0,0,0,.42));--dsw-elevation-stroke-color:var(--dsw-alias-border-l1)}
-.dss-pop-head{display:flex;align-items:center;gap:8px}
+.dss-pop-card{padding:10px 12px;display:flex;flex-direction:column;gap:8px;border:0;box-shadow:var(--dsw-elevation-panel,0 6px 22px rgba(0,0,0,.32));--dsw-elevation-stroke-color:var(--dsw-alias-border-l1)}
+.dss-pop-head{display:flex;align-items:center;gap:6px}
 .dss-pop-kernel{font-family:var(--ds-font-family-code,"Cascadia Mono","JetBrains Mono",Consolas,monospace);font-size:11px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dss-pop-gauges{display:flex;flex-direction:column;gap:7px;padding:9px 10px;border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-2);border:0.5px solid var(--dsw-alias-border-l2,rgba(128,128,128,.2))}
+.dss-pop-gauges{display:flex;flex-direction:column;gap:6px;padding:8px 9px;border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-bg-layer-2);border:0.5px solid var(--dsw-alias-border-l2,rgba(128,128,128,.2))}
 .dss-pop-g{display:flex;flex-direction:column;gap:3px}
-.dss-pop-g-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:11.5px;font-variant-numeric:tabular-nums}
-.dss-pop-g-top span{color:var(--dsw-alias-label-secondary)}
-.dss-pop-g-top b{color:var(--dsw-alias-label-primary);font-weight:600}
+.dss-pop-g-top{display:flex;align-items:baseline;justify-content:space-between;gap:6px;font-size:11px;font-variant-numeric:tabular-nums}
+.dss-pop-g-top span{color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dss-pop-g-top b{color:var(--dsw-alias-label-primary);font-weight:600;flex:none}
 .dss-pop-bar{height:4px;border-radius:999px;background:var(--dsw-alias-border-l2,rgba(128,128,128,.22));overflow:hidden}
 .dss-pop-bar i{display:block;height:100%;border-radius:999px;background:var(--dsw-alias-state-success-primary,#22c55e);transition:width 180ms ease}
 .dss-pop-bar i.mid{background:var(--dsw-alias-state-warning-primary,#d97706)}
 .dss-pop-bar i.high{background:var(--dsw-alias-state-error-primary,#ef4444)}
-.dss-pop-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11.5px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums;flex-wrap:wrap}
+.dss-pop-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums;flex-wrap:wrap}
 .dss-pop-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.dss-pop-subactions{display:flex;align-items:center;gap:4px;padding-top:6px;border-top:0.5px solid var(--dsw-alias-border-l1,rgba(128,128,128,.2))}
-.dss-pop-subactions button{flex:1}
+.dss-pop-subactions{display:flex;align-items:center;gap:2px;padding-top:6px;border-top:0.5px solid var(--dsw-alias-border-l1,rgba(128,128,128,.2))}
+.dss-pop-subactions button{flex:1;padding-left:4px!important;padding-right:4px!important}
+.dss-pop-anchor{display:inline-block;width:0;height:24px;pointer-events:none}
+.dss-pop-mini{color:var(--dsw-alias-label-secondary);font-size:11px;font-variant-numeric:tabular-nums}
 .sshDesk.sshRightPane{display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidden;background:var(--dsw-alias-bg-base,transparent)}
 .sshRightPane .rp-head{display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:0.5px solid var(--edge);flex:none}
 .sshRightPane .rp-body{flex:1 1 auto;min-height:0;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:12px}
@@ -2544,16 +2546,13 @@ window.__ModuleLoader__.load({
           const metricKey = `${sid}:${alias}`;
           const cached = alias ? metricsMap.get(metricKey) : null;
 
-          const [open, setOpen] = useState(false);
-          const [pos, setPos] = useState({ top: 44, right: 16 });
+          const [collapsed, setCollapsed] = useState(false);
+          const [pos, setPos] = useState({ top: 56, right: 20, visible: true });
           const [busy, setBusy] = useState('');
           const [copied, setCopied] = useState(false);
           const [err, setErr] = useState('');
-          const triggerRef = useRef(null), popRef = useRef(null);
+          const anchorRef = useRef(null);
           const [askConfirm, confirmDialog] = useConfirm(t);
-
-          const dismiss = useCallback(() => setOpen(false), []);
-          useDismissOnOutsidePointer(triggerRef, open, dismiss, popRef);
 
           const sampleNow = useCallback(async (force = false) => {
             if (!sid || !alias || !live) return;
@@ -2570,40 +2569,48 @@ window.__ModuleLoader__.load({
           }, [sid, alias, live, metricKey]);
 
           useEffect(() => {
-            if (!sid || !alias || !live) { setOpen(false); return; }
+            if (!sid || !alias || !live) return;
             void sampleNow(false);
             const timer = setInterval(() => { if (!document.hidden) void sampleNow(false); }, 30000);
             return () => clearInterval(timer);
           }, [sid, alias, live, sampleNow]);
 
           useLayoutEffect(() => {
-            if (!open || !triggerRef.current) return;
+            if (!alias && !switching) return;
             function updatePos() {
-              const r = triggerRef.current?.getBoundingClientRect();
-              if (!r) return;
+              const el = anchorRef.current;
+              if (!el) return;
+              const header = el.closest('header') || el.parentElement;
+              const hr = (header || el).getBoundingClientRect();
+              if (!hr.width && !hr.height) { setPos(p => p.visible ? { ...p, visible: false } : p); return; }
               const vw = window.visualViewport?.width || window.innerWidth;
               setPos({
-                top: Math.round(r.bottom + 8),
-                right: Math.max(12, Math.round(vw - r.right)),
+                top: Math.round(hr.bottom + 12),
+                right: Math.max(16, Math.round(vw - hr.right + 16)),
+                visible: true,
               });
             }
-            function onKey(e) { if (e.key === 'Escape') setOpen(false); }
             updatePos();
+            let ro;
+            const hostEl = anchorRef.current?.closest('header') || anchorRef.current?.parentElement;
+            if (typeof ResizeObserver !== 'undefined' && hostEl) {
+              ro = new ResizeObserver(updatePos);
+              ro.observe(hostEl);
+            }
             window.addEventListener('resize', updatePos);
-            document.addEventListener('keydown', onKey);
             return () => {
+              ro?.disconnect();
               window.removeEventListener('resize', updatePos);
-              document.removeEventListener('keydown', onKey);
             };
-          }, [open]);
+          }, [alias, switching]);
 
           if (!alias && !switching) return null;
           const label = switching || alias;
           const d = cached?.data;
           const memPct = d?.memory?.match(/([0-9.]+)%/)?.[1];
           const lat = d?.latency || '';
-          const meta = !live ? t(switching ? 'connecting' : 'error')
-            : [memPct ? `${Math.round(Number(memPct))}% RAM` : '', lat].filter(Boolean).join(' · ');
+          const osParts = String(d?.os || '').trim().split(/\s+/);
+          const shortOs = osParts.length >= 3 ? `${osParts[0]} ${osParts[1]} · ${osParts[2]}` : (d?.os || '');
 
           function copyCmd() {
             if (!alias || !navigator.clipboard?.writeText) return;
@@ -2627,7 +2634,6 @@ window.__ModuleLoader__.load({
             try {
               const next = await rpc(sid, 'disconnect', { alias });
               publish(sid, next);
-              setOpen(false);
             } catch (e) { setErr(e?.message || String(e)); }
             finally { setBusy(''); }
           }
@@ -2638,7 +2644,6 @@ window.__ModuleLoader__.load({
             try {
               const next = await rpc(sid, 'connect', { alias, force: true });
               if (!next?.challenge) publish(sid, next);
-              else setOpen(false);
             } catch (e) { setErr(e?.message || String(e)); }
             finally { setBusy(''); }
           }
@@ -2650,90 +2655,84 @@ window.__ModuleLoader__.load({
             const detail = String(raw || '').replace(/\s*\([0-9.]+%\)\s*$/, '').trim();
             return h('div', { key, className: 'dss-pop-g' },
               h('div', { className: 'dss-pop-g-top' },
-                h('span', null, t(key), detail && detail !== raw ? ` · ${detail}` : ''),
+                h('span', { title: raw || '' }, t(key), detail && detail !== raw ? ` · ${detail}` : ''),
                 h('b', null, valid ? `${Math.round(pct)}%` : '—')),
               h('div', { className: 'dss-pop-bar' }, h('i', { className: lvl, style: { width: (valid ? pct : 0) + '%' } })));
           };
 
-          const popover = open && createPortal(
-            h('div', {
-              ref: popRef,
+          const card = pos.visible && createPortal(
+            h('aside', {
               className: 'dss-pop',
-              role: 'dialog',
               'aria-label': label,
               style: { top: pos.top, right: pos.right },
-              onClick: e => e.stopPropagation(),
-              onPointerDown: e => e.stopPropagation(),
             },
             h(MenuSurface, { className: 'dss-pop-card' },
               h('div', { className: 'dss-pop-head' },
                 h(StateDot, { state: switching ? 'ongoing' : live ? 'success' : 'error', size: 8 }),
-                h('strong', { className: 'cut', style: { fontSize: 14, fontWeight: 600 } }, label),
+                h('strong', { className: 'cut', style: { fontSize: 13.5, fontWeight: 600 } }, label),
                 status?.isolated && h(Tag, { tone: 'info' }, t('isolatedTag')),
+                collapsed && live && h('span', { className: 'dss-pop-mini cut' },
+                  [memPct ? `${Math.round(Number(memPct))}%` : '', lat].filter(Boolean).join(' · ')),
                 h('span', { style: { flex: 1 } }),
-                live && h(Button, {
+                live && !collapsed && h(Button, {
                   variant: 'ghost', size: 'sm', className: 'icon-only', disabled: !!busy,
                   title: t('swRefresh'), 'aria-label': t('swRefresh'),
                   icon: h(IconRefreshOutlineRegular, { size: 13 }),
                   onClick: () => void sampleNow(true),
+                }),
+                h(Button, {
+                  variant: 'ghost', size: 'sm', className: 'icon-only',
+                  title: t(collapsed ? 'show' : 'hide'), 'aria-label': t(collapsed ? 'show' : 'hide'),
+                  icon: h('span', { style: { display: 'inline-flex', transform: collapsed ? 'rotate(0deg)' : 'rotate(180deg)', transition: 'transform 120ms ease' } },
+                    h(IconChevronDownOutlineRegular, { size: 13 })),
+                  onClick: () => setCollapsed(v => !v),
                 })),
-              d?.os && h('div', { className: 'dss-pop-kernel', title: d.os }, d.os),
-              err && h('div', { className: 'dss-error', role: 'alert' }, err),
-              live && h('div', { className: 'dss-pop-gauges' },
-                popGauge('cpu', d?.cpu),
-                popGauge('memory', d?.memory),
-                popGauge('disk', d?.disk)),
-              live && h('div', { className: 'dss-pop-meta' },
-                h('span', null, `${t('uptime')} ${d?.uptime || '—'}`),
-                h('span', null, `${t('channels')} ${hostInfo?.activeChannels || 0}${lat ? ' · ' + lat : ''}`)),
-              d?.load && h('div', { className: 'dss-pop-meta' },
-                h('span', null, `${t('loadShort')}: ${d.load.split(/\s+/).join(' · ')}`),
-                cached?.time && h('span', null, cached.time)),
-              h('div', { className: 'dss-pop-actions' },
-                h(Button, {
-                  variant: 'outline', size: 'sm',
-                  icon: h(IconFolderFallback, { size: 13 }),
-                  onClick: () => { setOpen(false); openRightOrDesk(label, sid); },
-                }, t('openSideFiles')),
-                h(Button, {
-                  variant: 'outline', size: 'sm',
-                  icon: h(IconRightUpOutlineRegular, { size: 13 }),
-                  onClick: () => { setOpen(false); openDesk(label, 'config', sid); },
-                }, t('hostDetails'))),
-              h('div', { className: 'dss-pop-subactions' },
-                h(Button, {
-                  variant: 'ghost', size: 'sm',
-                  title: `ssh ${alias}`,
-                  icon: h(copied ? IconCheckOutlineRegular : IconCopyOutlineRegular, { size: 12 }),
-                  onClick: copyCmd,
-                }, t(copied ? 'copied' : 'copySshCmd')),
-                h(Button, {
-                  variant: 'ghost', size: 'sm', disabled: !!busy || !!switching,
-                  icon: h(IconWifiOutlineRegular, { size: 12 }),
-                  onClick: () => void reconnectCurrent(),
-                }, t('swReconnect')),
-                h(Button, {
-                  variant: 'ghost', size: 'sm', disabled: !!busy,
-                  icon: h(IconWifiOffOutlineRegular, { size: 12 }),
-                  onClick: () => void disconnectCurrent(),
-                }, t('disconnect'))))),
+              !collapsed && h(Fragment, null,
+                shortOs && h('div', { className: 'dss-pop-kernel', title: d.os }, shortOs),
+                err && h('div', { className: 'dss-error', role: 'alert' }, err),
+                live && h('div', { className: 'dss-pop-gauges' },
+                  popGauge('cpu', d?.cpu),
+                  popGauge('memory', d?.memory),
+                  popGauge('disk', d?.disk)),
+                live && h('div', { className: 'dss-pop-meta' },
+                  h('span', null, `${t('uptime')} ${d?.uptime || '—'}`),
+                  h('span', null, `${t('channels')} ${hostInfo?.activeChannels || 0}${lat ? ' · ' + lat : ''}`)),
+                d?.load && h('div', { className: 'dss-pop-meta' },
+                  h('span', null, `${t('loadShort')}: ${d.load.split(/\s+/).join(' · ')}`),
+                  cached?.time && h('span', null, cached.time)),
+                h('div', { className: 'dss-pop-actions' },
+                  h(Button, {
+                    variant: 'outline', size: 'sm',
+                    icon: h(IconFolderFallback, { size: 13 }),
+                    onClick: () => openRightOrDesk(label, sid),
+                  }, t('openSideFiles')),
+                  h(Button, {
+                    variant: 'outline', size: 'sm',
+                    icon: h(IconRightUpOutlineRegular, { size: 13 }),
+                    onClick: () => openDesk(label, 'config', sid),
+                  }, t('hostDetails'))),
+                h('div', { className: 'dss-pop-subactions' },
+                  h(Button, {
+                    variant: 'ghost', size: 'sm',
+                    title: `ssh ${alias}`,
+                    icon: h(copied ? IconCheckOutlineRegular : IconCopyOutlineRegular, { size: 12 }),
+                    onClick: copyCmd,
+                  }, t(copied ? 'copied' : 'copySshCmd')),
+                  h(Button, {
+                    variant: 'ghost', size: 'sm', disabled: !!busy || !!switching,
+                    icon: h(IconWifiOutlineRegular, { size: 12 }),
+                    onClick: () => void reconnectCurrent(),
+                  }, t('swReconnect')),
+                  h(Button, {
+                    variant: 'ghost', size: 'sm', disabled: !!busy,
+                    icon: h(IconWifiOffOutlineRegular, { size: 12 }),
+                    onClick: () => void disconnectCurrent(),
+                  }, t('disconnect')))))),
             document.body);
 
           return h(Fragment, null,
-            h('button', {
-              ref: triggerRef,
-              type: 'button',
-              className: 'dss-header-pill' + (switching ? ' connecting' : ''),
-              'aria-haspopup': 'dialog',
-              'aria-expanded': open,
-              title: `${label}${meta ? ' · ' + meta : ''} · ${t('openRightPane')}`,
-              onClick: () => setOpen(v => !v),
-            },
-            h(StateDot, { state: switching ? 'ongoing' : live ? 'success' : 'error', size: switching ? 10 : 7 }),
-            h('span', { className: 'cut', style: { fontWeight: 500 } }, label),
-            status?.isolated && h('span', { className: 'pill-iso' }, t('isolatedTag')),
-            meta && h('span', { className: 'pill-meta' }, `· ${meta}`)),
-            popover,
+            h('span', { ref: anchorRef, className: 'dss-pop-anchor', 'aria-hidden': true }),
+            card,
             confirmDialog);
         }
 

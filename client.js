@@ -239,6 +239,10 @@ body[data-ds-dark-theme] .sshDesk{--ok-text:var(--dsw-alias-state-success-second
 .sshDesk .rail-bar i.mid{background:var(--warn)}.sshDesk .rail-bar i.high{background:var(--bad)}
 .sshDesk .rail-meta{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--sub);font-variant-numeric:tabular-nums}
 .sshDesk .rail-meta b{margin-left:5px;color:var(--dsw-alias-label-primary);font-weight:500}
+.sshDesk .rail-extras{display:flex;flex-direction:column;gap:4px;max-height:132px;overflow-y:auto;padding:7px 9px;border:0.5px solid var(--edge);border-radius:var(--dsw-radius-md,8px);background:var(--surface-sub)}
+.sshDesk .rail-extra-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:11.5px;font-variant-numeric:tabular-nums}
+.sshDesk .rail-extra-row span{color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sshDesk .rail-extra-row b{color:var(--dsw-alias-label-primary);font-weight:600;max-width:56%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0}
 .sshDesk .rail-label{display:flex;align-items:center;gap:6px;padding-top:10px;border-top:0.5px solid var(--edge);font-size:11.5px;font-weight:600;color:var(--sub)}
 .sshDesk .rail-count{min-width:18px;padding:0 5px;border-radius:999px;background:var(--hover);text-align:center;font-weight:500;font-variant-numeric:tabular-nums}
 .sshDesk .rail-sessions{display:flex;flex-direction:column;gap:2px;margin:0 -6px}
@@ -474,6 +478,10 @@ body[data-ds-dark-theme] .sshDesk .topo-node.offline{opacity:.68}
 .dss-mini-btn:hover:enabled{background:var(--ds-hover);color:var(--dsw-alias-label-primary)}.dss-mini-btn:disabled{opacity:.4;cursor:default}
 .dss-info.clickable{cursor:pointer;border-radius:var(--dsw-radius-sm,7px);transition:background 80ms ease}
 .dss-info.clickable:hover{background:var(--ds-hover)}
+.dss-extras{display:flex;flex-direction:column;gap:3px;margin:4px 0 3px;padding-top:5px;border-top:0.5px solid var(--ds-sep);max-height:124px;overflow-y:auto}
+.dss-extra-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:11.5px;line-height:1.4;font-variant-numeric:tabular-nums}
+.dss-extra-row span{color:var(--ds-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dss-extra-row b{color:var(--dsw-alias-label-primary);font-weight:500;max-width:56%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0}
 .dss-header-pill{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 9px;border-radius:999px;border:0.5px solid var(--dsw-alias-border-l2,rgba(128,128,128,.25));background:color-mix(in srgb,var(--dsw-alias-state-success-primary,#22c55e) 8%,var(--dsw-alias-bg-layer-1));color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;line-height:1;font-variant-numeric:tabular-nums;cursor:pointer;transition:background 80ms ease,border-color 80ms ease;max-width:280px}
 .dss-header-pill:hover{border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary,#22c55e) 55%,var(--dsw-alias-border-l2));background:color-mix(in srgb,var(--dsw-alias-state-success-primary,#22c55e) 14%,var(--dsw-alias-bg-layer-1))}
 .dss-header-pill.connecting{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#d97706) 10%,var(--dsw-alias-bg-layer-1))}
@@ -497,6 +505,11 @@ body[data-ds-dark-theme] .dss-pop-bar{background:var(--dsw-alias-border-l2,rgba(
 .dss-pop-bar i.mid{background:var(--dsw-alias-state-warn-primary,#d97706)}
 .dss-pop-bar i.high{background:var(--dsw-alias-state-error-primary,#ef4444)}
 .dss-pop-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums;flex-wrap:wrap}
+.dss-pop-extras{display:flex;flex-direction:column;gap:4px;max-height:148px;overflow-y:auto;padding:7px 9px;border-radius:var(--dsw-radius-md,8px);background:var(--dsw-alias-card-fill,#f7f8fa);border:0.5px solid var(--dsw-alias-border-l2,rgba(128,128,128,.2))}
+body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
+.dss-pop-extra-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:11px;line-height:1.4;font-variant-numeric:tabular-nums}
+.dss-pop-extra-row span{color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dss-pop-extra-row b{color:var(--dsw-alias-label-primary);font-weight:600;max-width:56%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0}
 .dss-pop-actions{display:flex}
 .dss-pop-actions button{width:100%}
 .dss-pop-anchor{display:inline-block;width:0;height:24px;pointer-events:none}
@@ -991,6 +1004,10 @@ body[data-ds-dark-theme] .dss-pop-bar{background:var(--dsw-alias-border-l2,rgba(
                 onClick: e => { e.stopPropagation(); void refresh(preview, true); },
               }, s?.busy ? h(StateDot, { state: 'ongoing', size: 11 }) : h(IconRefreshOutlineRegular, { size: 13 }))),
             data && h('div', null, cut(data.os), ['cpu', 'memory', 'disk'].map(k => usage(k, data)),
+              Array.isArray(data.extras) && data.extras.length > 0 && h('div', { className: 'dss-extras' },
+                data.extras.map(ex => h('div', { key: ex.key, className: 'dss-extra-row', title: `${ex.label}: ${ex.value}` },
+                  h('span', null, ex.label),
+                  h('b', null, ex.value)))),
               line(h('span', { className: 'dss-cut' }, data.uptime), h('span', null, s.time))),
             !data && s?.busy && h('div', null, t('busy')),
             s?.error && h('div', { role: 'alert', className: 'dss-error' }, s.error)),
@@ -1874,6 +1891,8 @@ body[data-ds-dark-theme] .dss-pop-bar{background:var(--dsw-alias-border-l2,rgba(
                 setJsonDraft(JSON.stringify(ov.metricsConfig?.custom || [], null, 2));
                 setNotice(t('jsonSaved'));
                 autoSampleKey.current = '';
+                railSampleKey.current = '';
+                sessionMetrics.set(new Map());
               };
             });
           }
@@ -2180,7 +2199,11 @@ body[data-ds-dark-theme] .dss-pop-bar{background:var(--dsw-alias-border-l2,rgba(
                           bar('cpu', d.cpu), bar('memory', d.memory), bar('disk', d.disk)),
                         h('div', { className: 'rail-meta' },
                           h('span', null, t('uptime'), h('b', null, d.uptime || '—')),
-                          h('span', null, t('latency'), h('b', null, d.latency || '—'))))
+                          h('span', null, t('latency'), h('b', null, d.latency || '—'))),
+                        Array.isArray(d.extras) && d.extras.length > 0 && h('div', { className: 'rail-extras' },
+                          d.extras.map(ex => h('div', { key: ex.key, className: 'rail-extra-row', title: `${ex.label}: ${ex.value}` },
+                            h('span', null, ex.label),
+                            h('b', null, ex.value)))))
                       : h('small', { className: 'rail-muted' }, railBusy ? t('busy') : t('help'))),
                   h('div', { className: 'rail-label' },
                     h('span', null, t('railSessions')),
@@ -2817,7 +2840,7 @@ body[data-ds-dark-theme] .dss-pop-bar{background:var(--dsw-alias-border-l2,rgba(
                 live && !collapsed && h(Button, {
                   variant: 'ghost', size: 'sm', className: 'icon-only', disabled: !!busy,
                   title: t('swRefresh'), 'aria-label': t('swRefresh'),
-                  icon: h(IconRefreshOutlineRegular, { size: 13 }),
+                  icon: busy === 'metrics' ? h(StateDot, { state: 'ongoing', size: 11 }) : h(IconRefreshOutlineRegular, { size: 13 }),
                   onClick: () => void sampleNow(true),
                 }),
                 h(Button, {
@@ -2834,6 +2857,10 @@ body[data-ds-dark-theme] .dss-pop-bar{background:var(--dsw-alias-border-l2,rgba(
                   popGauge('cpu', d?.cpu),
                   popGauge('memory', d?.memory),
                   popGauge('disk', d?.disk)),
+                live && Array.isArray(d?.extras) && d.extras.length > 0 && h('div', { className: 'dss-pop-extras' },
+                  d.extras.map(ex => h('div', { key: ex.key, className: 'dss-pop-extra-row', title: `${ex.label}: ${ex.value}` },
+                    h('span', null, ex.label),
+                    h('b', null, ex.value)))),
                 live && h('div', { className: 'dss-pop-meta' },
                   h('span', null, `${t('uptime')} ${d?.uptime || '—'}`),
                   h('span', null, `${t('channels')} ${hostInfo?.activeChannels || 0}${lat ? ' · ' + lat : ''}`)),
@@ -3018,6 +3045,10 @@ body[data-ds-dark-theme] .dss-pop-bar{background:var(--dsw-alias-border-l2,rgba(
               h('span', { className: 'cut' }, `${t('uptime')} ${d.uptime || '—'}`),
               h('span', { className: 'grow' }),
               h('span', null, d.latency || '')),
+            Array.isArray(d?.extras) && d.extras.length > 0 && h('div', { className: 'rail-extras' },
+              d.extras.map(ex => h('div', { key: ex.key, className: 'rail-extra-row', title: `${ex.label}: ${ex.value}` },
+                h('span', null, ex.label),
+                h('b', null, ex.value)))),
             h('div', { className: 'desk-card', style: { display: 'flex', flexDirection: 'column', minHeight: 0, flex: '1 1 auto' } },
               h('div', { className: 'card-head', style: { padding: '8px 10px' } },
                 h(IconFolderFallback, { size: 14 }),

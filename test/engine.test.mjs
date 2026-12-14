@@ -293,8 +293,16 @@ test('unknown, changed and subsequently revoked keys fail closed despite insecur
 test('metrics use formatted Linux samples; over-budget output recovers after reset', async t => {
   const { engine } = await fixture(t);
   await engine.connect('local');
-  for (let i = 0; i < 5; i++) await engine.run('ssh_exec', { command: 'long' });
-  assert.match((await engine.run('ssh_exec', { command: 'long' })).text, /turn output budget reached/);
+  for (let i = 0; i < 17; i++) await engine.run('ssh_exec', { command: 'long' });
+  const over = await engine.run('ssh_exec', { command: 'long' });
+  assert.match(over.text, /turn output budget reached/);
+  // Short outputs (<= 2 KiB) still pass inline even after turn budget is exhausted.
+  assert.equal((await engine.run('ssh_exec', { command: 'x' })).text, 'hello');
+  // Missing :out_NNN suffix produces an actionable error message.
+  const barePrefix = over.outputId.split(':')[0];
+  const badOut = await engine.run('ssh_output', { outputId: barePrefix, limit: 5 });
+  assert.equal(badOut.status, 'error');
+  assert.match(badOut.text, /missing ":out_NNN" suffix/);
   const { latency, ...sample } = await engine.metrics();
   assert.match(latency, /^\d+ ms$/);
   assert.deepEqual(sample, { os: 'Linux 6.6 x86_64 GNU/Linux', uptime: '1d 1h 1m', load: '1.10 0.30 0.40', cpu: '25%', memory: '0.5 / 1.0 GiB (50%)', disk: '1.0 / 4.0 MiB (25%)' });
@@ -334,9 +342,9 @@ test('SFTP passes local cwd, path order, overwrite, timeout and cancellation to 
 test('per-session output budgets and outputIds are isolated on a shared engine', async t => {
   const { engine } = await fixture(t);
   await engine.connect('local');
-  // Exhaust session A turn output budget.
+  // Exhaust session A turn output budget (128 KiB).
   let outA;
-  for (let i = 0; i < 6; i++) outA = await engine.run('ssh_exec', { command: 'long' }, undefined, undefined, 'sess-A');
+  for (let i = 0; i < 18; i++) outA = await engine.run('ssh_exec', { command: 'long' }, undefined, undefined, 'sess-A');
   assert.match(outA.text, /turn output budget reached/);
   assert.ok(outA.outputId);
   // Session B on the same engine still has full fresh budget and cannot read session A's outputId.

@@ -202,6 +202,12 @@ window.__ModuleLoader__.load({
       openFailed: ['无法在本地打开该路径', 'Could not open path locally'],
       configPathHint: ['可输入 config 文件路径或所在目录（自动读取其下 config），切换后立即生效。', 'Enter a config file path or folder (loads config inside it). Takes effect immediately.'],
       customTag: ['自定义路径', 'Custom'],
+      droppedTitle: ['连接已中断', 'Connection lost'],
+      droppedHint: ['SSH 连接已意外断开，请重新连接后再继续远程操作。', 'The SSH connection dropped unexpectedly. Reconnect before running remote actions.'],
+      restoreTitle: ['上次连接', 'Last connected'],
+      restoreBtn: ['恢复连接', 'Restore'],
+      restoreInstant: ['在线可秒连', 'Online · instant'],
+      dismissBtn: ['忽略', 'Dismiss'],
     };
 
     const SSH_DIRECTIVE_HINTS = {
@@ -562,8 +568,12 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
 .dss-pop-extra-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:11px;line-height:1.4;font-variant-numeric:tabular-nums}
 .dss-pop-extra-row span{color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dss-pop-extra-row b{color:var(--dsw-alias-label-primary);font-weight:600;max-width:56%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0}
-.dss-pop-actions{display:flex}
+.dss-pop-actions{display:flex;gap:6px}
 .dss-pop-actions button{width:100%}
+.dss-pop-actions.is-split button:first-child{flex:1.4}
+.dss-pop-actions.is-split button:last-child{flex:.8}
+.dss-pop-card.is-dropped{--dsw-elevation-stroke-color:var(--dsw-alias-state-error-primary,#ef4444)}
+.dss-pop-hint{font-size:11.5px;line-height:1.45;color:var(--dsw-alias-label-secondary)}
 .dss-pop-anchor{display:inline-block;width:0;height:24px;pointer-events:none}
 .dss-pop-mini{display:inline-flex;align-items:center;gap:6px;flex-shrink:0;font-size:11px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary)}
 .dss-pop-chip{display:inline-flex;align-items:baseline;gap:3px;white-space:nowrap}
@@ -764,6 +774,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
         const getRemoteSession = () => remoteSessionApi || (typeof ctx.get === 'function' ? ctx.get('remote')?.session : null);
         const getUiWorkspace = () => uiWorkspaceApi || (typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : null);
         const getSidebarRight = () => sidebarRightApi || (typeof ctx.get === 'function' ? ctx.get('sidebarRight') : null);
+        const sessionConnectors = new Map();
 
         function Switcher({ id, t, status }) {
           const root = useRef(null), trigger = useRef(null), panel = useRef(null), list = useRef(null), detail = useRef(null);
@@ -906,7 +917,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
 
           async function change(alias, force = false) {
             if (switchOps.read().get(id)?.busy) return;
-            close(); showAuth(id, null);
+            if (opened) close(); showAuth(id, null);
             const token = {}, operation = { busy: true, alias, token };
             const valid = () => switchOps.read().get(id)?.token === token && !lifetime.signal.aborted;
             writeOp(operation);
@@ -980,6 +991,13 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
               await step(alias ? 'connect' : 'disconnect', { alias: alias || old, ...(force ? { force: true } : {}) });
             } catch (err) { finish(err?.message || t('error'), true); }
           }
+
+          const changeRef = useRef(change);
+          changeRef.current = change;
+          useEffect(() => {
+            sessionConnectors.set(id, (alias, force = false) => void changeRef.current(alias, force));
+            return () => { sessionConnectors.delete(id); };
+          }, [id]);
 
           function keys(e) {
             e.stopPropagation();
@@ -1209,7 +1227,12 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
               } finally { querying = false; }
             }
             refresh();
-            const timer = setInterval(() => { if (targets.read().get(deskId)?.host) refresh(); }, 8000);
+            let ticks = 0;
+            const timer = setInterval(() => {
+              ticks++;
+              const cur = targets.read().get(deskId);
+              if (cur?.host || cur?.dropped || ticks % 2 === 0) refresh();
+            }, 6000);
             document.addEventListener('visibilitychange', refresh);
             window.addEventListener('focus', refresh);
             return () => {
@@ -3028,10 +3051,15 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
           const sid = deskId || sessionId;
           const status = useSyncExternalStore(targets.subscribe, targets.read).get(sid);
           const metricsMap = useSyncExternalStore(sessionMetrics.subscribe, sessionMetrics.read);
+          const op = useSyncExternalStore(switchOps.subscribe, switchOps.read).get(sid);
           const alias = status?.host || '';
-          const switching = status?.switching || '';
+          const switching = status?.switching || (op?.busy ? op.alias : '') || '';
           const hostInfo = alias ? status?.hosts?.find(x => x.alias === alias) : null;
           const live = hostInfo?.status === 'connected';
+          const dropped = !live && !switching && !!status?.dropped && !!(status?.lastAlias || alias);
+          const restoreAlias = !live && !switching && !dropped ? (status?.lastAlias || '') : '';
+          const targetAlias = switching || alias || status?.lastAlias || '';
+          const showCard = !!(alias || switching || dropped || restoreAlias);
           const metricKey = `${sid}:${alias}`;
           const cached = alias ? metricsMap.get(metricKey) : null;
 
@@ -3040,6 +3068,33 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
           const [busy, setBusy] = useState('');
           const [err, setErr] = useState('');
           const anchorRef = useRef(null);
+
+          const triggerConnect = useCallback(async (hostAlias, force = false) => {
+            if (!sid || !hostAlias) return;
+            setErr('');
+            const connector = sessionConnectors.get(sid);
+            if (connector) {
+              connector(hostAlias, force);
+              return;
+            }
+            setBusy('connect');
+            try {
+              const next = await rpc(sid, 'connect', { alias: hostAlias, ...(force ? { force: true } : {}) });
+              if (!next?.challenge) publish(sid, next);
+            } catch (e) { setErr(e?.message || String(e)); }
+            finally { setBusy(''); }
+          }, [sid]);
+
+          const dismissRestore = useCallback(async () => {
+            if (!sid) return;
+            setBusy('dismiss');
+            setErr('');
+            try {
+              const next = await rpc(sid, 'dismissRestore', {});
+              publish(sid, next);
+            } catch (e) { setErr(e?.message || String(e)); }
+            finally { setBusy(''); }
+          }, [sid]);
 
           const sampleNow = useCallback(async (force = false) => {
             if (!sid || !alias || !live) return;
@@ -3063,7 +3118,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
           }, [sid, alias, live, sampleNow]);
 
           useLayoutEffect(() => {
-            if (!alias && !switching) return;
+            if (!showCard) return;
             function updatePos() {
               const el = anchorRef.current;
               if (!el) return;
@@ -3089,10 +3144,10 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
               ro?.disconnect();
               window.removeEventListener('resize', updatePos);
             };
-          }, [alias, switching]);
+          }, [showCard]);
 
-          if (!alias && !switching) return null;
-          const label = switching || alias;
+          if (!showCard) return null;
+          const label = targetAlias;
           const d = cached?.data;
           const cpuPct = d?.cpu?.match(/([0-9.]+)%/)?.[1];
           const memPct = d?.memory?.match(/([0-9.]+)%/)?.[1];
@@ -3126,7 +3181,44 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
               'aria-label': label,
               style: { top: pos.top, right: pos.right },
             },
-            h(MenuSurface, { className: 'dss-pop-card' + (collapsed ? ' is-collapsed' : '') },
+            dropped
+              ? h(MenuSurface, { className: 'dss-pop-card is-dropped', role: 'alert' },
+                  h('div', { className: 'dss-pop-head' },
+                    h(StateDot, { state: 'error', size: 8 }),
+                    h('strong', { className: 'cut', style: { fontSize: 13.5, fontWeight: 600 } }, label),
+                    h('span', { style: { flex: 1 } }),
+                    h(Tag, { tone: 'danger' }, t('droppedTitle'))),
+                  h('div', { className: 'dss-pop-hint' }, status?.dropReason || t('droppedHint')),
+                  err && h('div', { className: 'dss-error', role: 'alert' }, err),
+                  h('div', { className: 'dss-pop-actions is-split' },
+                    h(Button, {
+                      variant: 'primary', size: 'sm', disabled: !!busy || !!op?.busy,
+                      icon: h(IconRefreshOutlineRegular, { size: 13 }),
+                      onClick: () => void triggerConnect(label, true),
+                    }, t('swReconnect')),
+                    h(Button, {
+                      variant: 'outline', size: 'sm', disabled: !!busy,
+                      onClick: () => void dismissRestore(),
+                    }, t('dismissBtn'))))
+              : restoreAlias
+              ? h(MenuSurface, { className: 'dss-pop-card is-restore', role: 'status' },
+                  h('div', { className: 'dss-pop-head' },
+                    h(StateDot, { state: status?.poolOnline ? 'done' : 'idle', size: 8 }),
+                    h('span', { style: { color: 'var(--dsw-alias-label-secondary)', flexShrink: 0 } }, t('restoreTitle')),
+                    h('strong', { className: 'cut', style: { fontSize: 13, fontWeight: 600 } }, restoreAlias),
+                    h('span', { style: { flex: 1 } }),
+                    status?.poolOnline && h(Tag, { tone: 'success' }, t('restoreInstant'))),
+                  err && h('div', { className: 'dss-error', role: 'alert' }, err),
+                  h('div', { className: 'dss-pop-actions is-split' },
+                    h(Button, {
+                      variant: 'primary', size: 'sm', disabled: !!busy || !!op?.busy,
+                      onClick: () => void triggerConnect(restoreAlias, false),
+                    }, t('restoreBtn')),
+                    h(Button, {
+                      variant: 'outline', size: 'sm', disabled: !!busy,
+                      onClick: () => void dismissRestore(),
+                    }, t('dismissBtn'))))
+              : h(MenuSurface, { className: 'dss-pop-card' + (collapsed ? ' is-collapsed' : '') },
               h('div', {
                 className: 'dss-pop-head' + (collapsed ? ' is-clickable' : ''),
                 onClick: collapsed ? () => setCollapsed(false) : undefined,

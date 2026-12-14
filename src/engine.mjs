@@ -4,7 +4,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { isAbsolute } from 'node:path';
 import { SSHRuntime } from './core/runtime.mjs';
-import { OutputStore } from './core/output.mjs';
+import { OutputStore, stripAnsi } from './core/output.mjs';
 import { Ssh2Transport, formatHostKeyFingerprint } from './core/transport.mjs';
 
 const errors = {
@@ -27,6 +27,8 @@ const positive = n => n === undefined || (Number.isSafeInteger(n) && n > 0);
 const invalid = { status: 'error', text: 'Invalid SSH tool or arguments.' };
 const MAX_BROWSER_FILE_BYTES = 8 * 1024 * 1024;
 const MAX_LIST_ENTRIES = 500;
+const TURN_OUTPUT_LIMIT_BYTES = 131072; // 128 KiB per session turn
+const SMALL_OUTPUT_FLOOR_BYTES = 2048; // Always allow short outputs (<= 2 KiB) inline even after turn budget is hit
 
 // Never return local output filenames, authentication errors, or stored commands.
 // Filter entire key blocks before truncation or paging can split them.
@@ -39,7 +41,15 @@ class SessionOutput extends OutputStore {
     if (options.command === cpuSample || options.command === linuxSample || options.command?.startsWith(customSamplePrefix)) {
       return { output: text.slice(0, 1024), truncated: text.length > 1024 };
     }
-    return super.process(text.replace(/-----BEGIN [\w ]*PRIVATE KEY-----[\s\S]*?(?:-----END [\w ]*PRIVATE KEY-----|$)/g, '[private key redacted]'), { ...options, command: '' });
+    const redacted = text.replace(/-----BEGIN [\w ]*PRIVATE KEY-----[\s\S]*?(?:-----END [\w ]*PRIVATE KEY-----|$)/g, '[private key redacted]');
+    const cleaned = options.stripAnsi === false ? redacted : stripAnsi(redacted);
+    const totalBytes = Buffer.byteLength(cleaned, 'utf8');
+    const remaining = Math.max(0, this.turnLimitBytes - this.turnBytesUsed);
+    if (totalBytes > 0 && totalBytes <= SMALL_OUTPUT_FLOOR_BYTES && remaining < totalBytes) {
+      const lines = cleaned.endsWith('\n') ? cleaned.split('\n').length - 1 : cleaned.split('\n').length;
+      return { output: cleaned, truncated: false, turnBudgetExhausted: false, bytes: totalBytes, lines: Math.max(lines, 1) };
+    }
+    return super.process(redacted, { ...options, command: '' });
   }
 }
 
@@ -179,7 +189,7 @@ function selection(alias, auth) {
       }
     }
   }
-  const outputStore = new ScopedOutputStore({ callLimitBytes: 8192, turnLimitBytes: 32768 });
+  const outputStore = new ScopedOutputStore({ callLimitBytes: 8192, turnLimitBytes: TURN_OUTPUT_LIMIT_BYTES });
   const runtime = new SessionRuntime({
     useSshG: false,
     ...(auth?.sshConfigPath ? { sshConfigPath: auth.sshConfigPath } : {}),
@@ -190,7 +200,7 @@ function selection(alias, auth) {
       return lastTransport;
     },
     pluginConfig: { hosts: Object.create(null), connectPolicy: 'authorized-only', strictHostKeyChecking: 'yes',
-      defaultTimeoutSec: 30, connectTimeoutSec: 10, outputLimit: 8192, turnOutputLimit: 32768 },
+      defaultTimeoutSec: 30, connectTimeoutSec: 10, outputLimit: 8192, turnOutputLimit: TURN_OUTPUT_LIMIT_BYTES },
     outputStore,
   });
   runtime.interactive = !!auth;
@@ -293,7 +303,18 @@ async function invoke(session, name, args, signal, cwd, sessionKey) {
   return outputScope.run(scopeKey, async () => {
     if (name === 'ssh_output') {
       const { outputId, offset, limit, tail } = args;
-      if (!nonempty(outputId) || !outputId.startsWith(prefix) || ![offset, limit, tail].every(positive)) return invalid;
+      if (!nonempty(outputId)) {
+        return { status: 'error', text: 'Invalid outputId: expected a non-empty string returned by ssh_exec.' };
+      }
+      if (!outputId.startsWith(prefix)) {
+        if (outputId === prefix.slice(0, -1)) {
+          return { status: 'error', text: `Invalid outputId "${outputId}": missing ":out_NNN" suffix. Pass the exact outputId returned by ssh_exec (e.g. "${prefix}out_001").` };
+        }
+        return { status: 'error', text: 'Unknown or expired outputId for this session. Pass the exact outputId returned by ssh_exec on this connection.' };
+      }
+      if (![offset, limit, tail].every(positive)) {
+        return { status: 'error', text: 'Invalid ssh_output pagination arguments: offset, limit, and tail must be positive integers.' };
+      }
       const page = runtime.readStoredOutput(outputId.slice(prefix.length), { offset, limit, tail });
       return { text: page.content, status: 'ok', outputId };
     }

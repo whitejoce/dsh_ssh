@@ -3,7 +3,7 @@ import { createEngine } from './engine.mjs'
 import { login, vaultKey } from './auth.mjs'
 import { vault as windowsVault } from './vault.mjs'
 import { readConfig, previewConfig, saveConfig } from './config.mjs'
-import { defaultConfigPath, resolveConfigFile, readPolicy, getHostPolicy, resolveConnectionMode, saveGlobalPolicy, saveHostPolicy, saveMetricsConfig } from './policy.mjs'
+import { defaultConfigPath, resolveConfigFile, readPolicy, getHostPolicy, resolveConnectionMode, saveGlobalPolicy, saveHostPolicy, saveMetricsConfig, getSessionBinding, saveSessionBinding, clearSessionBinding } from './policy.mjs'
 import { formatCredentialHostKey } from './core/transport.mjs'
 
 const str = description => ({type:'string',description})
@@ -75,6 +75,42 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
   }
   const active = row => !row?.login && connected(row?.entry?.engine?.status())
   const selected = agent => active(sessions.get(agent?.id))
+  const sessionIdOf = ref => (typeof ref === 'string' ? ref : (typeof ref?.session === 'string' ? ref.session : ''))
+  const rememberSessionHost = (sessionId, alias) => {
+    if (!sessionId || !alias) return
+    try { saveSessionBinding(sessionId, alias, file) } catch {}
+  }
+  const forgetSessionHost = sessionId => {
+    if (!sessionId) return
+    try { clearSessionBinding(sessionId, file) } catch {}
+  }
+  function sessionRestoreInfo(row, sessionId) {
+    if (active(row) || row?.login) return null
+    if (row?.entry?.alias) {
+      const st = row.entry.engine?.status?.()
+      const info = st?.hosts?.find(h => h.alias === row.entry.alias)
+      return {
+        dropped: true,
+        lastAlias: row.entry.alias,
+        dropReason: info?.lastError || '',
+        poolOnline: connected(pool.get(row.entry.alias)?.engine?.status()) === row.entry.alias,
+      }
+    }
+    if (!sessionId || row?.dismissedRestore) return null
+    try {
+      const policy = readPolicy(file)
+      const binding = getSessionBinding(policy, sessionId)
+      if (!binding?.alias) return null
+      const config = readConfig(activeConfigFile())
+      if (!config.hosts.some(h => h.alias === binding.alias)) return null
+      return {
+        dropped: false,
+        lastAlias: binding.alias,
+        dropReason: '',
+        poolOnline: connected(pool.get(binding.alias)?.engine?.status()) === binding.alias,
+      }
+    } catch { return null }
+  }
 
   function autoHostsWithMeta() {
     try {
@@ -352,6 +388,27 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
         hp.defaultCwd ? `Default remote directory: ${hp.defaultCwd}.` : '',
       ].filter(Boolean).join(' ')
       lines.push(`Current SSH target is ${alias}.${meta ? ' ' + meta : ''} ${gate} Standard shell and file tools remain local.`)
+    } else if (!alias) {
+      const row = sessions.get(scope?.id)
+      const info = sessionRestoreInfo(row, sessionIdOf(scope))
+      if (info?.lastAlias) {
+        const autoAllowed = canAct && getHostPolicy(policy, info.lastAlias).autoConnect
+        if (info.dropped) {
+          lines.push(
+            `Previous SSH connection to ${info.lastAlias} was lost. Do NOT fall back to local ssh or shell commands to reach this host. ` +
+            (autoAllowed
+              ? `Call ssh_connect with host "${info.lastAlias}" to reconnect if needed, or ask the user to reconnect.`
+              : `Inform the user that the SSH connection dropped and ask them to reconnect in the SSH panel before running remote commands.`)
+          )
+        } else {
+          lines.push(
+            `This session previously used SSH host ${info.lastAlias}, which is not currently connected. Do NOT fall back to local ssh or shell commands to reach this host. ` +
+            (autoAllowed
+              ? `Call ssh_connect with host "${info.lastAlias}" if remote access is needed, or ask the user to restore the connection.`
+              : `Ask the user to restore the SSH connection in the SSH panel if remote access is needed.`)
+          )
+        }
+      }
     }
     const auto = canAct ? autoHostsWithMeta().filter(h => h.alias !== alias) : []
     if (auto.length) {
@@ -387,12 +444,21 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
     let row = map.get(id)
     if (row && sessionRef) row.session = sessionRef
     if (kind !== 'status' && kind !== 'overview') touch(map, id, row)
-    const status = () => ({
-      ...(row?.entry?.engine?.status() ?? {host:'', hosts:[]}),
-      vault: trackedVault.available,
-      ...(row?.entry?.isolated ? {isolated: true} : {}),
-      ...(row?.login ? {switching: row.login.alias} : {}),
-    })
+    const status = () => {
+      const restore = map === sessions ? sessionRestoreInfo(row, sessionIdOf(sessionRef || row?.session)) : null
+      return {
+        ...(row?.entry?.engine?.status() ?? {host:'', hosts:[]}),
+        vault: trackedVault.available,
+        ...(row?.entry?.isolated ? {isolated: true} : {}),
+        ...(row?.login ? {switching: row.login.alias} : {}),
+        ...(restore ? {
+          lastAlias: restore.lastAlias,
+          dropped: restore.dropped,
+          ...(restore.dropReason ? { dropReason: restore.dropReason } : {}),
+          ...(restore.poolOnline ? { poolOnline: true } : {}),
+        } : {}),
+      }
+    }
     switch (kind) {
       case 'config': {
         const cfgPath = activeConfigFile()
@@ -435,6 +501,18 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
         return { path: picked }
       }
       case 'status': return status()
+      case 'dismissRestore': {
+        if (map !== sessions) throw Error('Unknown SSH action')
+        const sid = sessionIdOf(sessionRef || row?.session)
+        if (!row) {
+          row = { agentId: id, ...(sid ? { session: sid } : {}) }
+          map.set(id, row)
+        }
+        row.dismissedRestore = true
+        if (row.entry && !active(row)) await unbind(row)
+        forgetSessionHost(sid)
+        return status()
+      }
       case 'overview': {
         if (map !== management) throw Error('Unknown SSH action')
         return buildOverview()
@@ -466,6 +544,7 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
         if (typeof data.agentId !== 'string' || !data.agentId) throw Error('Invalid SSH session')
         const target = sessions.get(data.agentId)
         if (target && (!data.alias || target.entry?.alias === data.alias || target.login?.alias === data.alias)) {
+          forgetSessionHost(sessionIdOf(target.session))
           await release(sessions, data.agentId)
         }
         return buildOverview()
@@ -542,7 +621,9 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
           const pooled = reusableEntry(alias, config.revision)
           if (pooled) {
             if (map === management && standby === true) pooled.refs.add(standbyRow)
+            row.dismissedRestore = false
             await bind(row, pooled)
+            if (map === sessions) rememberSessionHost(sessionIdOf(sessionRef || row.session), alias)
             return status()
           }
         }
@@ -561,7 +642,9 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
               ? createIsolatedEntry(alias, engine, config.revision)
               : promotePoolEntry(alias, engine, config.revision)
             if (!isIsolated && map === management && standby === true) entry.refs.add(standbyRow)
+            row.dismissedRestore = false
             bind(row, entry)
+            if (map === sessions) rememberSessionHost(sessionIdOf(sessionRef || row.session), alias)
           },
         })
         row.login = Object.assign(attempt, { engine, isolated: isIsolated })
@@ -580,6 +663,7 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
         if (row?.entry && (!data.alias || data.alias === row.entry.engine.status().host)) {
           await unbind(row)
         }
+        if (map === sessions) forgetSessionHost(sessionIdOf(sessionRef || row?.session))
         await stop
         return status()
       }
@@ -642,7 +726,9 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
     if (!isIsolated) {
       const pooled = reusableEntry(alias, config.revision)
       if (pooled) {
+        row.dismissedRestore = false
         await bind(row, pooled)
+        rememberSessionHost(sessionIdOf(agent), alias)
         return { status: 'ok', text: `Connected to ${alias} (reused active SSH connection).` }
       }
     }
@@ -671,7 +757,9 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
       const entry = isIsolated
         ? createIsolatedEntry(alias, engine, config.revision)
         : promotePoolEntry(alias, engine, config.revision)
+      row.dismissedRestore = false
       await bind(row, entry)
+      rememberSessionHost(sessionIdOf(agent), alias)
       return { status: 'ok', text: isIsolated ? `Connected to ${alias} (dedicated isolated SSH connection).` : `Connected to ${alias}.` }
     } catch (err) {
       await retire(engine)

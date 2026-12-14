@@ -318,3 +318,60 @@ test('isolated vs shared connection modes, host note/defaultCwd, and per-session
   await act(b,'connect',{alias:'shared-box'})
   assert.equal(created,4)
 })
+
+test('disconnect awareness prevents local fallback and persisted bindings offer session restore', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'ssh-restore-test-'))
+  const file = join(dir, 'config')
+  writeFileSync(file, 'Host prod-box\n')
+  const { ctx } = fixture()
+  let engineState = 'connected'
+  let lastError = ''
+  function make() {
+    let host = ''
+    const status = () => ({ host, hosts: host ? [{ alias: host, status: engineState, activeChannels: 0, lastError }] : [] })
+    return {
+      status,
+      connect(alias) { host = alias; engineState = 'connected'; lastError = ''; return status() },
+      disconnect() { host = ''; return status() },
+      resetTurnBudget() {},
+      releaseSession() {},
+      dispose() { host = '' },
+      metrics: async () => ({ os: 'Linux' }),
+      run: async () => ({ status: 'ok', text: 'ok' }),
+    }
+  }
+  const act = installDesk(ctx, make, file)
+  t.after(async () => { await ctx.close(); rmSync(dir, { recursive: true, force: true }) })
+
+  const agent1 = { id: 'agent-1', session: 'session-abc' }
+  await act(agent1, 'connect', { alias: 'prod-box' })
+  assert.equal((await act(agent1, 'status', {})).dropped, undefined)
+
+  // Simulate mid-session unexpected drop: status reports dropped=true and prompt warns against local fallback.
+  engineState = 'disconnected'
+  lastError = 'SSH connection lost. Check remote state before retrying.'
+  const dropStatus = await act(agent1, 'status', {})
+  assert.equal(dropStatus.dropped, true)
+  assert.equal(dropStatus.lastAlias, 'prod-box')
+  assert.match(dropStatus.dropReason, /connection lost/i)
+  const dropPrompt = ctx.prompt.text({ scope: agent1 })
+  assert.match(dropPrompt, /Previous SSH connection to prod-box was lost/)
+  assert.match(dropPrompt, /Do NOT fall back to local ssh or shell commands/)
+
+  // Simulate DSH restart: fresh installDesk instance sees persisted session binding for session-abc.
+  const { ctx: ctx2 } = fixture()
+  const act2 = installDesk(ctx2, make, file)
+  t.after(async () => { await ctx2.close() })
+  const agent2 = { id: 'agent-2', session: 'session-abc' }
+  const restoreStatus = await act2(agent2, 'status', {})
+  assert.equal(restoreStatus.dropped, false)
+  assert.equal(restoreStatus.lastAlias, 'prod-box')
+  const restorePrompt = ctx2.prompt.text({ scope: agent2 })
+  assert.match(restorePrompt, /previously used SSH host prod-box/)
+  assert.match(restorePrompt, /Do NOT fall back to local ssh or shell commands/)
+
+  // Dismissing restore clears the persisted binding and removes both status and prompt hint.
+  const afterDismiss = await act2(agent2, 'dismissRestore', {})
+  assert.equal(afterDismiss.lastAlias, undefined)
+  assert.equal(ctx2.prompt.text({ scope: agent2 }), '')
+})

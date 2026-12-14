@@ -7,6 +7,7 @@ const MAX_CUSTOM_METRICS = 8
 const VALID_GLOBAL_MODES = new Set(['shared', 'isolated'])
 const VALID_HOST_MODES = new Set(['inherit', 'shared', 'isolated'])
 const DEFAULT_STANDBY_IDLE_MIN = 15
+const MAX_SESSION_BINDINGS = 60
 
 export function resolveConfigFile(rawPath) {
   if (typeof rawPath !== 'string' || !rawPath.trim()) return defaultConfigPath
@@ -83,6 +84,24 @@ function normalizeCustomMetric(item) {
   return { key, label, command }
 }
 
+function normalizeSessionBindings(raw) {
+  const out = Object.create(null)
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out
+  const entries = []
+  for (const [sid, val] of Object.entries(raw)) {
+    if (typeof sid !== 'string' || !sid || sid.length > 128) continue
+    const alias = typeof val?.alias === 'string' ? val.alias.trim() : ''
+    const updatedAt = Number.isFinite(Number(val?.updatedAt)) ? Math.floor(Number(val.updatedAt)) : 0
+    if (!alias || alias.length > 255) continue
+    entries.push([sid, { alias, updatedAt }])
+  }
+  entries.sort((a, b) => b[1].updatedAt - a[1].updatedAt)
+  for (const [sid, item] of entries.slice(0, MAX_SESSION_BINDINGS)) {
+    out[sid] = item
+  }
+  return out
+}
+
 function emptyPolicy(file) {
   return {
     connectionMode: 'shared',
@@ -90,6 +109,7 @@ function emptyPolicy(file) {
     sshConfigPath: '',
     hosts: Object.create(null),
     metrics: { custom: [] },
+    sessionBindings: Object.create(null),
     file,
   }
 }
@@ -120,6 +140,7 @@ export function readPolicy(configFile = defaultConfigPath) {
       sshConfigPath: normalizeSshConfigPath(parsed?.sshConfigPath),
       hosts,
       metrics: { custom },
+      sessionBindings: normalizeSessionBindings(parsed?.sessionBindings),
       file,
     }
   } catch {
@@ -144,12 +165,15 @@ function writePolicyObject(configFile, next) {
   const stat = fs.lstatSync(file, { throwIfNoEntry: false })
   if (stat && (!stat.isFile() || stat.nlink !== 1)) throw new Error('Unsafe SSH policy file')
   const sshConfigPath = normalizeSshConfigPath(next.sshConfigPath)
+  const sessionBindings = normalizeSessionBindings(next.sessionBindings)
+  const hasBindings = Object.keys(sessionBindings).length > 0
   const payload = JSON.stringify({
     connectionMode: normalizeGlobalMode(next.connectionMode),
     standbyIdleMin: normalizeStandbyIdleMin(next.standbyIdleMin),
     ...(sshConfigPath ? { sshConfigPath } : {}),
     hosts: next.hosts,
     metrics: next.metrics,
+    ...(hasBindings ? { sessionBindings } : {}),
   }, null, 2) + '\n'
   const tmp = path.join(dir, `.dsh-ssh-policy-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}.tmp`)
   fs.writeFileSync(tmp, payload, { mode: 0o600, flag: 'wx' })
@@ -192,6 +216,7 @@ export function saveGlobalPolicy({ connectionMode, standbyIdleMin, sshConfigPath
     sshConfigPath: nextConfigPath,
     hosts: current.hosts,
     metrics: current.metrics,
+    sessionBindings: current.sessionBindings,
   })
 }
 
@@ -226,6 +251,7 @@ export function saveHostPolicy({ alias, autoConnect, connectionMode, note, defau
     sshConfigPath: current.sshConfigPath,
     hosts,
     metrics: current.metrics,
+    sessionBindings: current.sessionBindings,
   })
 }
 
@@ -248,5 +274,43 @@ export function saveMetricsConfig({ custom }, configFile = defaultConfigPath) {
     sshConfigPath: current.sshConfigPath,
     hosts: current.hosts,
     metrics: { custom: normalized },
+    sessionBindings: current.sessionBindings,
+  })
+}
+
+export function getSessionBinding(policy, sessionId) {
+  if (typeof sessionId !== 'string' || !sessionId) return null
+  const item = policy?.sessionBindings?.[sessionId]
+  return item?.alias ? { alias: item.alias, updatedAt: item.updatedAt || 0 } : null
+}
+
+export function saveSessionBinding(sessionId, alias, configFile = defaultConfigPath) {
+  if (typeof sessionId !== 'string' || !sessionId || sessionId.length > 128) return null
+  if (typeof alias !== 'string' || !alias || alias.length > 255) return null
+  const current = readPolicy(configFile)
+  const bindings = { ...current.sessionBindings, [sessionId]: { alias, updatedAt: Date.now() } }
+  return writePolicyObject(configFile, {
+    connectionMode: current.connectionMode,
+    standbyIdleMin: current.standbyIdleMin,
+    sshConfigPath: current.sshConfigPath,
+    hosts: current.hosts,
+    metrics: current.metrics,
+    sessionBindings: bindings,
+  })
+}
+
+export function clearSessionBinding(sessionId, configFile = defaultConfigPath) {
+  if (typeof sessionId !== 'string' || !sessionId || sessionId.length > 128) return null
+  const current = readPolicy(configFile)
+  if (!current.sessionBindings?.[sessionId]) return current
+  const bindings = { ...current.sessionBindings }
+  delete bindings[sessionId]
+  return writePolicyObject(configFile, {
+    connectionMode: current.connectionMode,
+    standbyIdleMin: current.standbyIdleMin,
+    sshConfigPath: current.sshConfigPath,
+    hosts: current.hosts,
+    metrics: current.metrics,
+    sessionBindings: bindings,
   })
 }

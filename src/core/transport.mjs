@@ -1180,6 +1180,9 @@ export class Ssh2Transport {
                 stream.on("error", () => {
                     finish(!sawExit && !timedOut && !aborted);
                 });
+                if (typeof options.stdin === "string") {
+                    stream.end(options.stdin, "utf8");
+                }
             });
         });
     }

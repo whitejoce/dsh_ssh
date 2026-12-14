@@ -78,9 +78,9 @@ dsh plugin --profile web remove @local/dsh-ssh
 # 1. 安装依赖（ssh2）
 npm ci
 
-# 2. 直接链接源码目录，或生成隔离发布目录 dist/0.3.0/
+# 2. 直接链接源码目录，或生成隔离发布目录 dist/<version>/
 npm run release
-dsh plugin --profile web add ./dist/0.3.0
+dsh plugin --profile web add ./dist/0.4.0
 ```
 
 > 仅修改 `src/client.js` 后运行 `npm run release` 并强制刷新浏览器（`Ctrl+Shift+R`）即可生效；修改 Host 侧 `.mjs` 后需重启 DSH 或在插件页开关重载。

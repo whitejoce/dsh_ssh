@@ -27,6 +27,7 @@ const positive = n => n === undefined || (Number.isSafeInteger(n) && n > 0);
 const invalid = { status: 'error', text: 'Invalid SSH tool or arguments.' };
 const MAX_BROWSER_FILE_BYTES = 8 * 1024 * 1024;
 const MAX_LIST_ENTRIES = 500;
+const MAX_STDIN_BYTES = 512 * 1024; // 512 KiB stdin cap for ssh_exec
 const TURN_OUTPUT_LIMIT_BYTES = 131072; // 128 KiB per session turn
 const SMALL_OUTPUT_FLOOR_BYTES = 2048; // Always allow short outputs (<= 2 KiB) inline even after turn budget is hit
 
@@ -315,15 +316,36 @@ async function invoke(session, name, args, signal, cwd, sessionKey) {
       if (![offset, limit, tail].every(positive)) {
         return { status: 'error', text: 'Invalid ssh_output pagination arguments: offset, limit, and tail must be positive integers.' };
       }
-      const page = runtime.readStoredOutput(outputId.slice(prefix.length), { offset, limit, tail });
-      return { text: page.content, status: 'ok', outputId };
+      let page;
+      try {
+        page = runtime.readStoredOutput(outputId.slice(prefix.length), { offset, limit, tail });
+      } catch {
+        return { status: 'error', text: 'Stored output record not found or expired for this outputId.' };
+      }
+      const nextOffset = page.hasMore ? (page.endLine > 0 ? page.endLine + 1 : 1) : undefined;
+      return {
+        text: page.content,
+        status: 'ok',
+        outputId,
+        startLine: page.startLine,
+        endLine: page.endLine,
+        totalLines: page.totalLines,
+        hasMore: page.hasMore,
+        truncated: page.truncated,
+        ...(nextOffset !== undefined ? { nextOffset } : {}),
+      };
     }
     const timeoutSec = args.timeout;
-    if (timeoutSec !== undefined && !(Number.isFinite(timeoutSec) && timeoutSec >= 0.001 && timeoutSec <= 2147483)) return invalid;
+    if (timeoutSec !== undefined && (!Number.isInteger(timeoutSec) || timeoutSec < 1 || timeoutSec > 600)) {
+      return { status: 'error', text: 'Invalid SSH timeout: expected an integer between 1 and 600 seconds.' };
+    }
     const request = { host, signal, timeoutSec };
     if (name === 'ssh_exec') {
       if (!nonempty(args.command) || (args.cwd !== undefined && !nonempty(args.cwd))) return invalid;
-      const { status, exitCode, output } = await runtime.exec({ ...request, command: args.command, cwd: args.cwd });
+      if (args.stdin !== undefined && (typeof args.stdin !== 'string' || Buffer.byteLength(args.stdin, 'utf8') > MAX_STDIN_BYTES)) {
+        return { status: 'error', text: `Invalid ssh_exec stdin: expected a string up to ${MAX_STDIN_BYTES} bytes.` };
+      }
+      const { status, exitCode, output } = await runtime.exec({ ...request, command: args.command, cwd: args.cwd, stdin: args.stdin });
       if (status !== 'ok' && status !== 'nonzero') return failure(status);
       const result = { status, text: output.output };
       if (Number.isInteger(exitCode)) result.exitCode = exitCode;
@@ -340,7 +362,12 @@ async function invoke(session, name, args, signal, cwd, sessionKey) {
     const method = name === 'ssh_upload' ? 'upload' : 'download';
     const result = await runtime[method]({ ...request, localPath, remotePath, localCwd: cwd, overwrite, recursive });
     if (result.status !== 'ok') return failure(result.status);
-    return { status: 'ok', text: `SFTP ${method}: ${result.filesTransferred} file(s), ${result.bytesTransferred} bytes.` };
+    return {
+      status: 'ok',
+      text: `SFTP ${method}: ${result.filesTransferred} file(s), ${result.bytesTransferred} bytes.`,
+      filesTransferred: result.filesTransferred,
+      bytesTransferred: result.bytesTransferred,
+    };
   });
 }
 

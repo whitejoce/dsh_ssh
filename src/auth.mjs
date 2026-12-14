@@ -82,7 +82,7 @@ export function login(engine, alias, vault, ttl=120000, {password,save,unchanged
           cache.choices.set(target,{remember:true})
           return saved.value
         }
-      } catch {warning='Windows 凭据读取失败，请手动输入密码。'}
+      } catch {warning='系统凭据读取失败，请手动输入密码。'}
     }
     const unavailable=!!warning
     warning=''
@@ -108,7 +108,7 @@ export function login(engine, alias, vault, ttl=120000, {password,save,unchanged
         // The transport commits credentials only after SSH authentication succeeds.
         for(const record of cache.writes.splice(0)){
           try { await vault.write(vaultKey(alias),JSON.stringify(record)); warning='' }
-          catch {warning='已连接，但无法将密码保存到 Windows 凭据管理器。'}
+          catch {warning='已连接，但无法将密码保存到系统凭据管理器。'}
         }
         controller.signal.throwIfAborted()
         success=true

@@ -48,22 +48,22 @@ window.__ModuleLoader__.load({
       interruptTitle: ['中断活跃通道', 'Interrupt active channels'],
       statusError: ['暂时无法确认连接状态', 'Connection status unavailable'],
       auth: ['认证', 'Authentication'], test: ['连接主机', 'Connect'], isolated: ['连接池中的热连接可供会话复用；管理页连接本身不会自动授权给对话 Agent。', 'Pooled connections can be reused by sessions; connecting here does not auto-authorize any chat agent.'],
-      verified: ['登录成功', 'Login successful'], stored: ['此别名已有 Windows 凭据', 'Windows credential stored for this alias'], replace: ['更换密码', 'Replace password'],
+      verified: ['登录成功', 'Login successful'], stored: ['此别名已保存系统凭据', 'System credential stored for this alias'], replace: ['更换密码', 'Replace password'],
       binding: ['仅在登录地址、用户名、端口和主机指纹匹配时使用已保存的密码。', 'A saved password is used only if the endpoint, user, port and host fingerprint match.'],
-      confirmForget: ['删除此别名在 Windows 凭据管理器中保存的密码？', 'Delete this alias’s saved Windows credential?'],
+      confirmForget: ['删除此别名在系统凭据管理器中保存的密码？', 'Delete this alias’s saved system credential?'],
       verifySave: ['验证并保存', 'Verify and save'], savedLogin: ['已验证登录并保存密码', 'Password verified and saved'],
       needSave: ['请先保存连接配置。', 'Save connection settings first.'], backChat: ['返回会话', 'Back to chat'],
       unavailable: ['无法读取 SSH 配置', 'Cannot read SSH configuration'], updated: ['采集于', 'Sampled at'],
       password: ['登录密码', 'Password'], passphrase: ['私钥口令', 'Key passphrase'], keyboard: ['交互式验证', 'Keyboard-interactive verification'],
       show: ['显示', 'Show'], hide: ['隐藏', 'Hide'], next: ['继续', 'Continue'], skip: ['跳过此密钥', 'Skip this key'],
       cancel: ['取消连接', 'Cancel connection'], cancelAction: ['取消', 'Cancel'], confirmAction: ['确认', 'Confirm'], cancelled: ['已取消连接', 'Connection cancelled'],
-      remember: ['在当前会话中记住', 'Remember for this session'], persist: ['保存密码到 Windows 凭据管理器', 'Save password in Windows Credential Manager'],
+      remember: ['在当前会话中记住', 'Remember for this session'], persist: ['保存密码到系统凭据管理器', 'Save password in system credential store'],
       forget: ['忘记已保存的密码', 'Forget saved password'], forgotten: ['已移除保存的密码', 'Saved password removed'], absent: ['未找到保存的密码', 'No saved password found'],
       verify: ['首次连接，核对主机指纹', 'Verify the new host key'], trust: ['信任并继续', 'Trust and continue'],
       compare: ['请通过可信渠道核对 SHA256 指纹。确认后会将主机密钥写入本机的 known_hosts，用于校验后续连接。', 'Verify the SHA256 fingerprint with a trusted source. Trusting this key saves it to known_hosts for future connections.'],
       expired: ['验证已超时，请重新连接。', 'Verification expired. Please reconnect.'],
       committing: ['正在验证，成功后将保存密码…', 'Verifying before saving your password…'],
-      vaultError: ['无法读取 Windows 凭据，请手动输入。', 'Cannot read Windows credentials. Enter your password manually.'],
+      vaultError: ['无法读取系统凭据，请手动输入。', 'Cannot read saved system credentials. Enter your password manually.'],
       clearSession: ['断开连接后会清除会话缓存。', 'Disconnect to clear the session cache.'],
       retry: ['验证未通过，请重试。', 'Authentication failed. Try again.'], authError: ['验证失败，请重新连接。', 'Verification failed. Reconnect to try again.'],
       insecure: ['请通过 HTTPS 或本机回环地址打开 DSH 后再输入凭据。', 'Open DSH over HTTPS or a loopback address to enter credentials.'],
@@ -208,6 +208,8 @@ window.__ModuleLoader__.load({
       restoreBtn: ['恢复连接', 'Restore'],
       restoreInstant: ['在线可秒连', 'Online · instant'],
       dismissBtn: ['忽略', 'Dismiss'],
+      localNode: ['本机', 'Local'],
+      samplingMetrics: ['正在采集系统指标…', 'Sampling system metrics…'],
     };
 
     const SSH_DIRECTIVE_HINTS = {
@@ -393,8 +395,24 @@ body[data-ds-dark-theme] .sshDesk .auth-seg-btn[aria-pressed=true]{background:co
 .sshDesk .gauge-bar i.mid{background:var(--warn)}.sshDesk .gauge-bar i.high{background:var(--bad)}
 .sshDesk .gauge-sub{font-size:11.5px;line-height:1.45;color:var(--sub);font-variant-numeric:tabular-nums}
 .sshDesk .extra-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
-.sshDesk .json-area{width:100%;min-height:84px;resize:vertical;padding:8px 10px;border:0.5px solid var(--edge);border-radius:var(--dsw-radius-md,8px);background:var(--surface-sub);color:var(--dsw-alias-label-primary);font:12px/1.5 var(--mono)}
+.sshDesk .json-area{width:100%;min-height:220px;resize:vertical;padding:10px 12px;border:0.5px solid var(--edge);border-radius:var(--dsw-radius-md,8px);background:var(--surface-sub);color:var(--dsw-alias-label-primary);font:12px/1.55 var(--mono)}
 .sshDesk .json-area:focus{outline:none;border-color:var(--accent)}
+@keyframes dshShimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+@keyframes dshPacket{0%{left:-24%;opacity:0}18%{opacity:1}82%{opacity:1}100%{left:104%;opacity:0}}
+@keyframes dshFadeIn{from{opacity:.25;transform:translateY(2px)}to{opacity:1;transform:none}}
+.sshDesk .sk{background:linear-gradient(90deg,rgba(15,23,42,.06) 25%,rgba(15,23,42,.13) 50%,rgba(15,23,42,.06) 75%);background-size:200% 100%;animation:dshShimmer 1.5s ease-in-out infinite;border-radius:6px}
+body[data-ds-dark-theme] .sshDesk .sk{background:linear-gradient(90deg,rgba(255,255,255,.045) 25%,rgba(255,255,255,.11) 50%,rgba(255,255,255,.045) 75%);background-size:200% 100%}
+.sshDesk .sk-line{height:11px}
+.sshDesk .sk-big{height:22px;width:54px;border-radius:6px}
+.sshDesk .sk-bar{height:5px;width:100%;border-radius:999px}
+.sshDesk .link-strip{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:var(--dsw-radius-md,8px);background:var(--surface-sub);border:0.5px solid color-mix(in srgb,var(--accent) 34%,var(--edge));flex-wrap:wrap}
+.sshDesk .link-node{font:600 12px/1.3 var(--mono);color:var(--dsw-alias-label-primary)}
+.sshDesk .mini-track{position:relative;width:68px;height:2px;background:var(--edge-strong);border-radius:999px;overflow:hidden;flex-shrink:0}
+.sshDesk .link-packet{position:absolute;top:-3px;width:24px;height:8px;border-radius:999px;background:radial-gradient(circle,var(--accent) 0%,transparent 72%);animation:dshPacket 1.35s cubic-bezier(.4,0,.2,1) infinite}
+.sshDesk .link-packet.p2{animation-delay:.68s}
+.sshDesk .link-status{font-size:12px;color:var(--dsw-alias-label-secondary)}
+.sshDesk .link-timer{font:11.5px/1 var(--mono);color:var(--dsw-alias-label-tertiary,var(--dsw-alias-label-secondary));font-variant-numeric:tabular-nums}
+.sshDesk .metrics-fade{animation:dshFadeIn 220ms ease}
 .sshDesk .empty-card{padding:28px 16px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;color:var(--sub)}
 .sshDesk .auth{display:grid;gap:10px;max-width:560px;overflow-wrap:anywhere}.sshDesk.sshDock .auth,.sshDesk .desk-card .auth{max-width:none;width:100%;gap:9px}
 .sshDesk .auth-head{display:flex;align-items:center;gap:8px;min-height:26px}.sshDesk .target-tag{font-family:var(--mono);max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1576,6 +1594,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
           const [alias, setAlias] = useState(''), [draft, setDraft] = useState({}), [preview, setPreview] = useState(null);
           const [page, setPage] = useState('config'), [focusAuth, setFocusAuth] = useState(false), [sample, setSample] = useState(null);
           const [busy, setBusy] = useState(''), [failure, setFailure] = useState(''), [notice, setNotice] = useState('');
+          const [connectSec, setConnectSec] = useState(0);
           const [showCustomJson, setShowCustomJson] = useState(false), [jsonDraft, setJsonDraft] = useState('[]');
           const [policyDraft, setPolicyDraft] = useState({ connectionMode: 'inherit', note: '', defaultCwd: '' });
           const [authMethod, setAuthMethod] = useState('auto'), [connModeType, setConnModeType] = useState('direct');
@@ -1714,8 +1733,23 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             stats();
           }, [view, page, alias, connected, busy, entry?.poolState]);
 
-          aliasRef.current = alias;
+          useEffect(() => {
+            if (!notice) return;
+            const timer = setTimeout(() => setNotice(''), 3200);
+            return () => clearTimeout(timer);
+          }, [notice]);
+
+          useEffect(() => {
+            if (busy !== 'connect' || challenge) { setConnectSec(0); return; }
+            const started = Date.now();
+            setConnectSec(0.1);
+            const timer = setInterval(() => {
+              setConnectSec(Math.max(0.1, (Date.now() - started) / 1000));
+            }, 150);
+            return () => clearInterval(timer);
+          }, [busy, challenge]);
           // Quiet background sample for the summary rail: never sets `busy`, so forms stay editable.
+          aliasRef.current = alias;
           function quietSample() {
             const target = alias;
             if (!target || railBusy) return;
@@ -1750,6 +1784,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
               setAlias(hostAlias);
               setView('list');
               setBusy('connect'); setFailure(''); setNotice(''); setSample(null);
+              autoSampleKey.current = ''; railSampleKey.current = '';
               const active = attempt.current = { alias: hostAlias, store: save, saving: save };
               void advance(active, 'connect', {
                 alias: hostAlias, revision: config?.revision, standby: true, ...extra,
@@ -2379,20 +2414,37 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             const kv = (k, v, cls = '') => h('div', { className: 'rail-kv-row' },
               h('dt', null, k), h('dd', { className: cls + ' cut', title: typeof v === 'string' ? v : undefined }, v));
             const inherit = !entry?.connectionMode || entry.connectionMode === 'inherit';
+            const railSkeleton = () => h(Fragment, null,
+              h('div', { className: 'rail-gauges', style: { cursor: 'default' }, 'aria-busy': true },
+                [0, 1, 2].map(i => h('div', { key: i, className: 'rail-g' },
+                  h('div', { className: 'rail-g-top' },
+                    h('div', { className: 'sk sk-line', style: { width: 42 } }),
+                    h('div', { className: 'sk sk-line', style: { width: 28 } })),
+                  h('div', { className: 'sk sk-bar' })))),
+              h('div', { className: 'rail-meta' },
+                h('div', { className: 'sk sk-line', style: { width: 88 } }),
+                h('div', { className: 'sk sk-line', style: { width: 64 } })),
+              h('div', { className: 'rail-extras' },
+                [0, 1, 2].map(i => h('div', { key: i, className: 'rail-extra-row' },
+                  h('div', { className: 'sk sk-line', style: { width: '54%' } }),
+                  h('div', { className: 'sk sk-line', style: { width: '26%' } })))));
             return h('aside', { className: 'desk-rail', 'aria-label': t('railStatus') },
               h('div', { className: 'desk-card rail-card' },
                 h('div', { className: 'card-head' },
                   h(IconGaugeOutlineRegular, { size: 14 }),
                   h('span', { className: 'card-title' }, t('railStatus')),
+                  busy === 'connect' && !challenge && h(Tag, { tone: 'warning' }, t('connecting')),
                   space,
-                  connected && activePage !== 'metrics' && h(Button, {
+                  connected && busy !== 'connect' && activePage !== 'metrics' && h(Button, {
                     variant: 'ghost', size: 'sm', className: 'icon-only', disabled: !!busy || railBusy,
                     title: t('swRefresh'), 'aria-label': t('swRefresh'),
                     icon: railBusy ? h(StateDot, { state: 'ongoing', size: 11 }) : h(IconRefreshOutlineRegular, { size: 13 }),
                     onClick: quietSample,
                   })),
                 h('div', { className: 'rail-body' },
-                  !connected
+                  busy === 'connect' && !challenge
+                    ? railSkeleton()
+                    : !connected
                     ? h('div', { className: 'rail-empty' },
                       h('small', null, t('railOffline')),
                       h(Button, {
@@ -2411,7 +2463,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                           d.extras.map(ex => h('div', { key: ex.key, className: 'rail-extra-row', title: `${ex.label}: ${ex.value}` },
                             h('span', null, ex.label),
                             h('b', null, ex.value)))))
-                      : h('small', { className: 'rail-muted' }, railBusy ? t('busy') : t('help'))),
+                      : railBusy ? railSkeleton() : h('small', { className: 'rail-muted' }, t('help'))),
                   h('div', { className: 'rail-label' },
                     h('span', null, t('railSessions')),
                     h('span', { className: 'rail-count' }, String(hostSessions.length))),
@@ -2444,6 +2496,27 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                   kv(t('defaultCwdLabel'), entry?.defaultCwd || t('railNone'), entry?.defaultCwd ? 'is-mono' : 'is-muted'))));
           }
 
+          function renderMetricsSkeleton() {
+            const extraCount = Math.min(6, Math.max(3, overview?.metricsConfig?.custom?.length || 3));
+            return h(Fragment, null,
+              h('div', { className: 'metrics-meta', 'aria-busy': true },
+                h('div', { className: 'sk sk-line', style: { width: 175 } }),
+                h('div', { className: 'sk sk-line', style: { width: 52 } }),
+                h('div', { className: 'sk sk-line', style: { width: 108 } }),
+                h('div', { className: 'sk sk-line', style: { width: 92 } })),
+              h('div', { className: 'gauge-grid' },
+                [0, 1, 2].map(i => h('div', { key: i, className: 'gauge-card' },
+                  h('div', { className: 'gauge-top' },
+                    h('div', { className: 'sk sk-line', style: { width: 72 } }),
+                    h('div', { className: 'sk sk-big' })),
+                  h('div', { className: 'sk sk-bar' }),
+                  h('div', { className: 'sk sk-line', style: { width: '74%' } })))),
+              h('div', { className: 'extra-grid' },
+                Array.from({ length: extraCount }, (_, i) => h('div', { key: i, className: 'stat-tile' },
+                  h('div', { className: 'sk sk-line', style: { width: '58%' } }),
+                  h('div', { className: 'sk sk-line', style: { width: '42%', height: 15, marginTop: 4 } })))));
+          }
+
           function renderMetrics() {
             const d = sample?.data;
             const cpuPct = parsePct(d?.cpu), memPct = parsePct(d?.memory), diskPct = parsePct(d?.disk);
@@ -2463,6 +2536,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                   h(IconGaugeOutlineRegular, { size: 15 }),
                   h('span', { className: 'card-title' }, t('metrics')),
                   healthTone && h(Tag, { tone: healthTone }, t(healthKey)),
+                  !d && connected && metricsBusy && h(Tag, { tone: 'warning' }, t('samplingMetrics')),
                   sample && h(Tag, { tone: 'neutral' }, t('updated') + ' ' + sample.time),
                   space,
                   connected && h(Button, {
@@ -2477,11 +2551,12 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                       h('div', null, t('offline')),
                       h(Button, { variant: 'primary', size: 'sm', disabled: !!busy || dirty, onClick: () => connection('connect', alias) }, t('connectNow')))
                     : !d
-                      ? h('div', { className: 'empty-card' },
-                        metricsBusy ? h(StateDot, { state: 'ongoing', size: 18 }) : null,
-                        h('div', null, metricsBusy ? t('busy') : t('help')),
-                        !metricsBusy && h(Button, { variant: 'primary', size: 'sm', disabled: !!busy, onClick: stats, icon: h(IconRefreshOutlineRegular, { size: 14 }) }, t('sample')))
-                      : h(Fragment, null,
+                      ? (metricsError && !metricsBusy
+                        ? h('div', { className: 'empty-card' },
+                          h('div', null, t('help')),
+                          h(Button, { variant: 'primary', size: 'sm', disabled: !!busy, onClick: stats, icon: h(IconRefreshOutlineRegular, { size: 14 }) }, t('sample')))
+                        : renderMetricsSkeleton())
+                      : h('div', { className: 'metrics-fade', style: { display: 'flex', flexDirection: 'column', gap: 12 } },
                         h('div', { className: 'metrics-meta' },
                           h('span', { className: 'metrics-meta-item', title: d.os },
                             h('span', { className: 'metrics-kernel' }, kernelLabel),
@@ -2873,41 +2948,30 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                     }))),
                 h('div', { className: 'detail-pane' },
                   h('div', { className: 'desk-col' + (showRail ? ' wide' : '') },
-                    busy === 'connect'
-                      ? h('div', { className: 'desk-card' },
-                        h('div', { className: 'card-head' },
-                          h(StateDot, { state: challenge ? 'warning' : 'ongoing', size: 12 }),
-                          h('span', { className: 'card-title cut' }, alias),
-                          h(Tag, { tone: 'warning' }, t(challenge ? 'waiting' : 'connecting')),
-                          space,
-                          h(Button, { variant: 'outline', size: 'sm', disabled: !challenge && !!attempt.current?.saving, onClick: () => cancelConnection() }, t('cancel'))),
-                        h('div', { className: 'card-body', key: challenge?.id || 'connecting' },
-                          challenge
-                            ? h(Authentication, { t, challenge, answer })
-                            : h('div', { className: 'row', role: 'status' }, h(StateDot, { state: 'ongoing', size: 13 }), attempt.current?.saving ? t('committing') : t('connecting') + '…')))
-                      : h(Fragment, null,
-                        config && h('div', { className: 'hero-head' },
-                          h('div', null,
-                            h('div', { className: 'row' },
-                              h('h2', { className: 'hero-title cut', title: alias }, alias || t('add')),
-                              alias && hostStatusTag()),
-                            entry && h('div', { className: 'hero-meta' },
-                              h('span', null, endpointLabel))),
-                          alias && h('div', { className: 'hero-actions' },
-                            !entry?.missing && h(Button, {
-                              variant: 'ghost', size: 'sm',
-                              title: `ssh ${alias}`,
-                              icon: h(copiedCmd ? IconCheckOutlineRegular : IconCopyOutlineRegular, { size: 13 }),
-                              onClick: copySshCommand,
-                            }, t(copiedCmd ? 'copied' : 'copySshCmd')),
-                            connected && h(Button, { variant: 'outline', size: 'sm', disabled: !!busy, onClick: () => void confirmDisconnectHost(entry), icon: h(IconWifiOffOutlineRegular, { size: 14 }) }, t('disconnect')),
-                            !entry?.missing && h(Button, {
-                              variant: 'primary', size: 'sm', disabled: !!busy || dirty || preview !== null,
-                              title: t('isolated'), icon: h(IconWifiOutlineRegular, { size: 14 }),
-                              onClick: () => connection('connect', alias, undefined, false, connected ? { force: true } : {}),
-                            }, connected ? t('swReconnect') : t('test')))),
-                        h('div', { className: 'desk-grid' + (showRail ? ' has-rail' : '') },
-                        h('div', { className: 'desk-main' },
+                    config && h('div', { className: 'hero-head' },
+                      h('div', null,
+                        h('div', { className: 'row' },
+                          h('h2', { className: 'hero-title cut', title: alias }, alias || t('add')),
+                          busy === 'connect'
+                            ? h(Tag, { tone: 'warning' }, t(challenge ? 'waiting' : 'connecting'))
+                            : alias && hostStatusTag()),
+                        entry && h('div', { className: 'hero-meta' },
+                          h('span', null, endpointLabel))),
+                      alias && h('div', { className: 'hero-actions' },
+                        !entry?.missing && h(Button, {
+                          variant: 'ghost', size: 'sm', disabled: busy === 'connect',
+                          title: `ssh ${alias}`,
+                          icon: h(copiedCmd ? IconCheckOutlineRegular : IconCopyOutlineRegular, { size: 13 }),
+                          onClick: copySshCommand,
+                        }, t(copiedCmd ? 'copied' : 'copySshCmd')),
+                        connected && h(Button, { variant: 'outline', size: 'sm', disabled: !!busy, onClick: () => void confirmDisconnectHost(entry), icon: h(IconWifiOffOutlineRegular, { size: 14 }) }, t('disconnect')),
+                        !entry?.missing && h(Button, {
+                          variant: 'primary', size: 'sm', disabled: !!busy || dirty || preview !== null,
+                          title: t('isolated'), icon: h(IconWifiOutlineRegular, { size: 14 }),
+                          onClick: () => connection('connect', alias, undefined, false, connected ? { force: true } : {}),
+                        }, connected ? t('swReconnect') : t('test')))),
+                    h('div', { className: 'desk-grid' + (showRail ? ' has-rail' : '') },
+                      h('div', { className: 'desk-main' },
                         config && preview === null && tabItems.length > 0 && h('div', { className: 'tabby-tabs', role: 'tablist', 'aria-label': t('title') },
                           tabItems.map(tab => h('button', {
                             key: tab.value, type: 'button', role: 'tab', id: tab.id,
@@ -2915,13 +2979,43 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                             className: 'tabby-tab', disabled: !!busy,
                             onClick: () => setPage(tab.value),
                           }, tab.label))),
-                        (failure || entry?.lastError) && h('div', { className: 'banner is-err', role: 'alert' }, failure || entry.lastError),
-                        !failure && notice && h('div', { className: 'banner is-ok', role: 'status' }, notice),
-                        !config
-                          ? (!busy && h('div', { className: 'desk-card' }, h('div', { className: 'empty-card' }, t('unavailable'))))
-                          : h('div', { id: 'sshDeskPanel-' + activePage, style: { display: 'flex', flexDirection: 'column', gap: 14 }, key: JSON.stringify([alias, activePage, preview !== null]) },
-                            activePage === 'metrics' ? renderMetrics() : activePage === 'files' ? renderFiles() : activePage === 'agent' ? renderAgentTab() : renderGeneral())),
-                        showRail && renderRail()))))),
+                        busy === 'connect'
+                          ? (challenge
+                            ? h('div', { className: 'desk-card' },
+                              h('div', { className: 'card-head' },
+                                h(StateDot, { state: 'warning', size: 12 }),
+                                h('span', { className: 'card-title cut' }, alias),
+                                h(Tag, { tone: 'warning' }, t('waiting')),
+                                space,
+                                h(Button, { variant: 'outline', size: 'sm', onClick: () => cancelConnection() }, t('cancel'))),
+                              h('div', { className: 'card-body', key: challenge.id },
+                                h(Authentication, { t, challenge, answer })))
+                            : h('div', { className: 'desk-card' },
+                              h('div', { className: 'card-head' },
+                                h(StateDot, { state: 'ongoing', size: 12 }),
+                                h('span', { className: 'card-title' }, t('metrics')),
+                                h(Tag, { tone: 'warning' }, attempt.current?.saving ? t('committing') : t('connecting')),
+                                space,
+                                h(Button, { variant: 'outline', size: 'sm', disabled: !!attempt.current?.saving, onClick: () => cancelConnection() }, t('cancel'))),
+                              h('div', { className: 'card-body', role: 'status' },
+                                h('div', { className: 'link-strip' },
+                                  h('span', { className: 'link-node' }, t('localNode')),
+                                  h('span', { className: 'mini-track', 'aria-hidden': true },
+                                    h('span', { className: 'link-packet' }),
+                                    h('span', { className: 'link-packet p2' })),
+                                  h('span', { className: 'link-node cut' }, alias),
+                                  h('span', { className: 'link-status' }, '· ' + (attempt.current?.saving ? t('committing') : t('connecting') + '…')),
+                                  space,
+                                  connectSec > 0 && h('span', { className: 'link-timer' }, `${connectSec.toFixed(1)}s`)),
+                                renderMetricsSkeleton())))
+                          : h(Fragment, null,
+                            (failure || entry?.lastError) && h('div', { className: 'banner is-err', role: 'alert' }, failure || entry.lastError),
+                            !failure && notice && h('div', { className: 'banner is-ok', role: 'status' }, notice),
+                            !config
+                              ? (!busy && h('div', { className: 'desk-card' }, h('div', { className: 'empty-card' }, t('unavailable'))))
+                              : h('div', { id: 'sshDeskPanel-' + activePage, style: { display: 'flex', flexDirection: 'column', gap: 14 }, key: JSON.stringify([alias, activePage, preview !== null]) },
+                                activePage === 'metrics' ? renderMetrics() : activePage === 'files' ? renderFiles() : activePage === 'agent' ? renderAgentTab() : renderGeneral()))),
+                      showRail && renderRail())))),
             confirmDialog);
         }
 

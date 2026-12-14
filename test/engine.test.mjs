@@ -37,6 +37,16 @@ async function fixture(t, mode = 'publickey') {
     client.on('ready', () => client.on('session', accept => {
       accept().on('sftp', open => memoryFile(open())).on('exec', (open, reject, { command }) => {
         const channel = open();
+        if (command === 'cat') {
+          const chunks = [];
+          channel.on('data', chunk => chunks.push(chunk));
+          channel.on('end', () => {
+            channel.write(Buffer.concat(chunks));
+            channel.exit(0);
+            channel.end();
+          });
+          return;
+        }
         const result = command.includes('/proc/uptime') ? 'Linux 6.6 x86_64 GNU/Linux\n90060\n1.1 0.3 0.4\n524288 1048576\n1024 4096\n200 100\n'
           : command.includes('/proc/stat') ? '100 25\n'
           : command === 'long' ? 'line\n'.repeat(3000) + 'end\n'
@@ -254,7 +264,7 @@ test('only selected host; isolated output and no command, key or log metadata', 
   const full = await engine.run('ssh_output', { outputId: result.outputId, limit: 3000 });
   assert.ok(Buffer.byteLength(full.text) <= 8192);
   const page = await engine.run('ssh_output', { outputId: result.outputId, tail: 1 });
-  assert.deepEqual(page, { text: 'end', status: 'ok', outputId: result.outputId });
+  assert.deepEqual(page, { text: 'end', status: 'ok', outputId: result.outputId, startLine: 3001, endLine: 3001, totalLines: 3001, hasMore: false, truncated: false });
   await engine.connect('second');
   assert.equal((await engine.run('ssh_output', { outputId: result.outputId })).status, 'error');
   assert.equal((await engine.run('ssh_exec', { command: 'x', host: 'local' })).status, 'denied');
@@ -308,6 +318,26 @@ test('metrics use formatted Linux samples; over-budget output recovers after res
   assert.deepEqual(sample, { os: 'Linux 6.6 x86_64 GNU/Linux', uptime: '1d 1h 1m', load: '1.10 0.30 0.40', cpu: '25%', memory: '0.5 / 1.0 GiB (50%)', disk: '1.0 / 4.0 MiB (25%)' });
   engine.resetTurnBudget();
   assert.equal((await engine.run('ssh_exec', { command: 'x' })).text, 'hello');
+  // ssh_exec supports stdin piping without shell quoting, and rejects invalid timeouts.
+  const stdinRes = await engine.run('ssh_exec', { command: 'cat', stdin: 'line1\n"quoted"\n$var\n' });
+  assert.equal(stdinRes.status, 'ok');
+  assert.equal(stdinRes.text, 'line1\n"quoted"\n$var\n');
+  assert.equal((await engine.run('ssh_exec', { command: 'x', timeout: 0.5 })).status, 'error');
+  assert.equal((await engine.run('ssh_exec', { command: 'x', timeout: 601 })).status, 'error');
+  // ssh_output returns structured pagination metadata (startLine, endLine, totalLines, hasMore, nextOffset).
+  const page1 = await engine.run('ssh_output', { outputId: over.outputId, offset: 1, limit: 10 });
+  assert.equal(page1.status, 'ok');
+  assert.equal(page1.startLine, 1);
+  assert.equal(page1.endLine, 10);
+  assert.equal(page1.totalLines, 3001);
+  assert.equal(page1.hasMore, true);
+  assert.equal(page1.nextOffset, 11);
+  const tailPage = await engine.run('ssh_output', { outputId: over.outputId, tail: 5 });
+  assert.equal(tailPage.status, 'ok');
+  assert.equal(tailPage.startLine, 2997);
+  assert.equal(tailPage.endLine, 3001);
+  assert.equal(tailPage.hasMore, false);
+  assert.equal(tailPage.nextOffset, undefined);
 });
 
 test('binary SFTP round trip and overwrite protection on the loopback SSH server', {timeout:15000}, async t => {

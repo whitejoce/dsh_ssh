@@ -375,3 +375,70 @@ test('disconnect awareness prevents local fallback and persisted bindings offer 
   assert.equal(afterDismiss.lastAlias, undefined)
   assert.equal(ctx2.prompt.text({ scope: agent2 }), '')
 })
+
+test('read-only tools work without approval service, disconnected ssh_status diagnoses state, and schemas enforce bounds', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'ssh-ro-test-'))
+  const file = join(dir, 'config')
+  writeFileSync(file, 'Host ro-box\nHost hidden-box\n')
+  const { ctx, tools } = fixture() // Note: no ctx.approval service registered
+  function make() {
+    let host = ''
+    const status = () => ({ host, hosts: host ? [{ alias: host, status: 'connected', activeChannels: 0 }] : [] })
+    return {
+      status,
+      connect(alias) { host = alias; return status() },
+      disconnect() { host = ''; return status() },
+      resetTurnBudget() {},
+      releaseSession() {},
+      dispose() { host = '' },
+      metrics: async () => ({ os: 'Linux' }),
+      run: async (name) => name === 'ssh_output'
+        ? { status: 'ok', text: 'abc', outputId: '00000000-0000-4000-8000-000000000000:out_001', startLine: 1, endLine: 10, totalLines: 25, hasMore: true, nextOffset: 11, truncated: false }
+        : { status: 'ok', text: 'ok' },
+    }
+  }
+  const act = installDesk(ctx, make, file)
+  t.after(async () => { await ctx.close(); rmSync(dir, { recursive: true, force: true }) })
+
+  // Enable autoConnect only on ro-box (hidden-box must never leak in ssh_status).
+  await act.manage(randomUUID(), 'policy', { alias: 'ro-box', autoConnect: true, note: 'staging' })
+
+  const restricted = { id: 'ro-1', session: { mode: 'workspace-write' } }
+  const full = { id: 'ro-2', session: { mode: 'danger-full-access' } }
+
+  // Disconnected ssh_status is available when autoConnect hosts exist and only lists authorized hosts.
+  assert.equal(tools.ssh_status.when({ agent: full }), true)
+  const diag = await tools.ssh_status.execute({}, { agent: full })
+  assert.equal(diag.data.connected, false)
+  assert.deepEqual(diag.data.autoConnectHosts.map(h => h.alias), ['ro-box'])
+
+  // Connect restricted agent (non-full-access, no approval service): read-only tools stay usable, exec stays blocked.
+  await act(restricted, 'connect', { alias: 'ro-box' })
+  assert.equal(tools.ssh_exec.when({ agent: restricted }), false)
+  assert.equal(tools.ssh_status.when({ agent: restricted }), true)
+  assert.equal(tools.ssh_output.when({ agent: restricted }), true)
+  const roStatus = await tools.ssh_status.execute({}, { agent: restricted })
+  assert.equal(roStatus.data.host, 'ro-box')
+  const roOut = await tools.ssh_output.execute({ outputId: '00000000-0000-4000-8000-000000000000:out_001' }, { agent: restricted })
+  assert.equal(roOut.hasMore, true)
+  assert.equal(roOut.nextOffset, 11)
+  const rendered = tools.ssh_output.output.render({}, roOut)[0].text
+  assert.match(rendered, /lines 1-10\/25 \(hasMore=true, nextOffset=11\)/)
+
+  // Restricted connected prompt explains permission limitation instead of staying silent.
+  assert.match(ctx.prompt.text({ scope: restricted }), /does not permit remote execution without approval/)
+
+  // Schema bounds & pattern checks.
+  assert.equal(tools.ssh_exec.parameters.properties.timeout.minimum, 1)
+  assert.equal(tools.ssh_exec.parameters.properties.timeout.maximum, 600)
+  assert.equal(tools.ssh_exec.parameters.properties.timeout.default, 30)
+  assert.ok(tools.ssh_exec.parameters.properties.stdin)
+  assert.ok(tools.ssh_output.parameters.properties.outputId.pattern)
+  assert.equal(tools.ssh_upload.parameters.properties.recursive.default, false)
+
+  // presentCall includes stdin preview for ssh_exec terminal cards.
+  const card = tools.ssh_exec.presentCall({ host: 'ro-box', command: 'bash -s', stdin: 'echo hi\nwhoami\n' })
+  assert.match(card.description, /bash -s/)
+  assert.match(card.description, /# stdin \(2 lines,/)
+  assert.match(card.description, /echo hi/)
+})

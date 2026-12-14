@@ -505,6 +505,7 @@ export class SSHRuntime {
             try {
                 return await state.transport.exec(request.command, {
                     cwd: effectiveCwd,
+                    stdin: request.stdin,
                     timeoutMs,
                     signal: request.signal,
                     onData: request.onData,

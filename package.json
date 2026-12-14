@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-ssh",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "SSH host editor, Linux status and per-session SSH/SFTP tools for DeepSeek Harness",
   "type": "module",

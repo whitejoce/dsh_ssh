@@ -14,23 +14,91 @@ const pkgVersion = (() => {
   } catch { return '' }
 })()
 
-const str = description => ({type:'string',description})
-const int = description => ({type:'integer',description})
-const host = str('Exact current SSH alias from the session context. Switching machines requires user selection or ssh_connect for allowed hosts.')
-const timeout = int('Maximum time in seconds, 1–600.')
-const transfer = {host, localPath:str('Local file or directory, relative to the session directory or absolute.'), remotePath:str('Remote path.'), recursive:{type:'boolean'}, overwrite:{type:'boolean',description:'Allow replacement of existing files. Defaults to false.'}, timeout}
+const str = (description, extra = {}) => ({type:'string', description, ...extra})
+const int = (description, extra = {}) => ({type:'integer', description, ...extra})
+const host = str('Exact current SSH alias from the session context. Switching machines requires user selection or ssh_connect for allowed hosts.', {minLength:1})
+const timeout = int('Maximum execution time in seconds (1–600, default 30).', {minimum:1, maximum:600, default:30})
+const uploadProps = {
+  host,
+  localPath: str('Local source file or directory path (absolute or relative to the session working directory).', {minLength:1}),
+  remotePath: str('Remote destination file or directory path on the SSH host.', {minLength:1}),
+  recursive: {type:'boolean', default:false, description:'Upload directories recursively. Defaults to false.'},
+  overwrite: {type:'boolean', default:false, description:'Allow replacing existing remote files. Defaults to false.'},
+  timeout,
+}
+const downloadProps = {
+  host,
+  remotePath: str('Remote source file or directory path on the SSH host.', {minLength:1}),
+  localPath: str('Local destination file or directory path (absolute or relative to the session working directory).', {minLength:1}),
+  recursive: {type:'boolean', default:false, description:'Download directories recursively. Defaults to false.'},
+  overwrite: {type:'boolean', default:false, description:'Allow replacing existing local files. Defaults to false.'},
+  timeout,
+}
 const specs = {
-  ssh_connect:['Connect this session to an SSH host that the user enabled for autonomous agent access (reuses an active/standby pooled connection in shared mode, or opens a dedicated connection in isolated mode).', {host:str('Exact SSH alias listed as available for ssh_connect.')}, ['host']],
-  ssh_exec:['Execute a command on the SSH host authorized for this session. If the connection drops, verify remote state before retrying.', {host,command:str('Remote shell command.'),cwd:str('Remote working directory (defaults to host defaultCwd when configured).'),timeout}, ['host','command']],
-  ssh_output:['Read a page of a truncated SSH command result from this connection.', {outputId:str('Full ID returned by ssh_exec.'),offset:int('First line, starting at 1.'),limit:int('Maximum lines.'),tail:int('Read the last N lines.')}, ['outputId']],
-  ssh_upload:['Upload a file or directory over SFTP to the selected SSH host.',transfer,['host','localPath','remotePath']],
-  ssh_download:['Download a file or directory over SFTP from the selected SSH host.',transfer,['host','remotePath','localPath']],
-  ssh_status:['Read the current connection or sample Linux resource usage on the selected host.',{host,metrics:{type:'boolean',description:'Run read-only Linux resource checks.'}},['host']],
+  ssh_connect: [
+    'Connect this session to an SSH host that the user enabled for autonomous agent access.',
+    { host: str('Exact SSH alias listed as available for ssh_connect.', {minLength:1}) },
+    ['host'],
+  ],
+  ssh_exec: [
+    'Execute a non-interactive shell command on the SSH host authorized for this session (default timeout 30s, max 600s). Do not run commands that wait for interactive input. Non-zero exit codes are returned in exitCode and are not tool errors. Output over ~8 KiB/call or ~128 KiB/turn is truncated and returns an outputId for ssh_output. If the connection drops, verify remote state before retrying.',
+    {
+      host,
+      command: str('Remote shell command to execute non-interactively.', {minLength:1}),
+      stdin: str('Optional UTF-8 text (up to 512 KiB) piped to the remote command stdin and closed (EOF). Useful for multi-line scripts (e.g. "python3 -" or "bash -s") without shell quoting issues.'),
+      cwd: str('Remote working directory. Defaults to host defaultCwd when configured, otherwise the remote user home directory.', {minLength:1}),
+      timeout,
+    },
+    ['host', 'command'],
+  ],
+  ssh_output: [
+    'Read a page of a truncated SSH command result from the current connection. Returns line range metadata (startLine, endLine, totalLines, hasMore, nextOffset). When tail is set, it takes precedence over offset and limit.',
+    {
+      outputId: str('Exact full outputId returned by ssh_exec (format "<uuid>:out_NNN").', {pattern:'^[0-9a-fA-F-]+:out_\\d+$'}),
+      offset: int('1-based starting line number (default 1). Ignored when tail is set.', {minimum:1, default:1}),
+      limit: int('Maximum lines to return (1–2000, default 200; also capped by per-call byte limit). Ignored when tail is set.', {minimum:1, maximum:2000, default:200}),
+      tail: int('Read the last N lines (1–2000). Takes precedence over offset and limit.', {minimum:1, maximum:2000}),
+    },
+    ['outputId'],
+  ],
+  ssh_upload: ['Upload a local file or directory over SFTP to the selected SSH host.', uploadProps, ['host', 'localPath', 'remotePath']],
+  ssh_download: ['Download a remote file or directory over SFTP from the selected SSH host to the local machine.', downloadProps, ['host', 'remotePath', 'localPath']],
+  ssh_status: [
+    'Read the current SSH connection state, authorized auto-connect hosts, or sample read-only Linux resource usage on the selected host (up to 8 custom metrics, 3s timeout and 240 chars each). Can be called without host to inspect session state.',
+    {
+      host: str('Optional SSH alias. Defaults to the currently connected host.', {minLength:1}),
+      metrics: {type:'boolean', default:false, description:'Run read-only Linux resource checks (CPU, memory, disk, uptime, load, latency, and up to 8 custom metrics) on the connected host.'},
+    },
+    [],
+  ],
 }
 const connected = state => state?.hosts.find(h => h.alias === state.host && h.status === 'connected')?.alias
 const output = {
-  schema:{type:'object',properties:{text:{type:'string'},status:{type:'string'},exitCode:{type:'integer'},outputId:{type:'string'}},required:['text']},
-  render(_,v){return [{type:'text',text:[v.text, v.exitCode != null ? `exit ${v.exitCode}` : '',v.outputId ? `outputId ${v.outputId}` : ''].filter(Boolean).join('\n') || v.status || 'OK'}]},
+  schema:{
+    type:'object',
+    properties:{
+      text:{type:'string'},
+      status:{type:'string'},
+      exitCode:{type:'integer'},
+      outputId:{type:'string'},
+      startLine:{type:'integer'},
+      endLine:{type:'integer'},
+      totalLines:{type:'integer'},
+      nextOffset:{type:'integer'},
+      hasMore:{type:'boolean'},
+      truncated:{type:'boolean'},
+      filesTransferred:{type:'integer'},
+      bytesTransferred:{type:'integer'},
+      data:{type:'object'},
+    },
+    required:['text'],
+  },
+  render(_,v){
+    const pageInfo = v.totalLines != null
+      ? `lines ${v.startLine}-${v.endLine}/${v.totalLines}${v.hasMore ? ` (hasMore=true, nextOffset=${v.nextOffset})` : ' (end)'}`
+      : ''
+    return [{type:'text',text:[v.text, v.exitCode != null ? `exit ${v.exitCode}` : '', pageInfo, v.outputId ? `outputId ${v.outputId}` : ''].filter(Boolean).join('\n') || v.status || 'OK'}]
+  },
   presentationMeta(_,v){return v.exitCode == null ? {} : {exitCode:v.exitCode}},
 }
 
@@ -391,12 +459,23 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
       const hp = getHostPolicy(policy, alias)
       const gate = mode === 'danger-full-access'
         ? 'Use ssh_exec for remote work.'
-        : 'Remote commands and transfers require user approval via DSH in the current permission mode; ssh_status is read-only.'
+        : 'Remote commands and transfers require user approval via DSH in the current permission mode; ssh_status and ssh_output are read-only.'
       const meta = [
         hp.note ? `Note: ${hp.note}.` : '',
         hp.defaultCwd ? `Default remote directory: ${hp.defaultCwd}.` : '',
       ].filter(Boolean).join(' ')
-      lines.push(`Current SSH target is ${alias}.${meta ? ' ' + meta : ''} ${gate} Standard shell and file tools remain local.`)
+      lines.push(
+        `Current SSH target is ${alias}.${meta ? ' ' + meta : ''} ${gate} ` +
+        `Commands are non-interactive (default timeout 30s, max 600s; use stdin for multi-line scripts instead of complex shell quoting). ` +
+        `Non-zero exitCode is not a tool error. Output over ~8 KiB/call or ~128 KiB/turn returns an outputId for ssh_output (pass the exact full ID). ` +
+        `Use ssh_upload/ssh_download for remote files; standard shell and file tools remain local. ` +
+        `Never fall back to local ssh or shell commands if the connection drops or a tool fails.`
+      )
+    } else if (alias && !canAct) {
+      lines.push(
+        `SSH host ${alias} is connected, but the current permission mode (${mode || 'restricted'}) does not permit remote execution without approval. ` +
+        `Read-only ssh_status is available. Do NOT fall back to local ssh or shell commands; ask the user to enable approval or switch permission mode if remote actions are needed.`
+      )
     } else if (!alias) {
       const row = sessions.get(scope?.id)
       const info = sessionRestoreInfo(row, sessionIdOf(scope))
@@ -611,7 +690,7 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
         if (!config.hosts.some(h => h.alias === alias)) throw Error('请选择已配置的 SSH 主机')
         if (password !== undefined) {
           if (typeof password !== 'string' || !password || password.length > 8192 || password.includes('\0') || !password.isWellFormed()) throw Error('无效的 SSH 密码')
-          if (save === true && !trackedVault.available) throw Error('Windows 凭据管理器不可用')
+          if (save === true && !trackedVault.available) throw Error('系统凭据管理器不可用')
         }
         if (!row) {
           row = map === sessions ? { agentId: id, ...(sessionRef ? { session: sessionRef } : {}) } : {}
@@ -693,6 +772,17 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
     }
   }
 
+  function formatStdinPreview(stdin, maxChars, singleLine = false) {
+    if (typeof stdin !== 'string' || !stdin.length) return ''
+    const bytes = Buffer.byteLength(stdin, 'utf8')
+    const lines = Math.max(1, stdin.endsWith('\n') ? stdin.split('\n').length - 1 : stdin.split('\n').length)
+    const raw = singleLine ? stdin.replace(/\s+/g, ' ').trim() : stdin
+    const body = raw.length > maxChars ? raw.slice(0, maxChars) + '…' : raw
+    return singleLine
+      ? ` [stdin ${lines}L/${bytes}B: ${body}]`
+      : `\n# stdin (${lines} lines, ${bytes} bytes)\n${body}`
+  }
+
   async function ensureApproval(name, args, alias, { agent, signal, callId }) {
     const mode = sandboxMode(agent)
     if (mode === 'danger-full-access') return
@@ -700,7 +790,7 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
     const service = approver()
     if (typeof service?.request !== 'function') throw Error('SSH requires Full access or user approval.')
     const reason = name === 'ssh_connect' ? `Connect SSH host ${alias}`
-      : name === 'ssh_exec' ? `Execute SSH command on ${alias}: ${String(args.command || '').slice(0, 120)}`
+      : name === 'ssh_exec' ? `Execute SSH command on ${alias}: ${String(args.command || '').slice(0, 120)}${formatStdinPreview(args.stdin, 160, true)}`
       : name === 'ssh_upload' ? `Upload ${args.localPath} to ${alias}:${args.remotePath}`
       : `Download ${alias}:${args.remotePath} to ${args.localPath}`
     const outcome = await service.request({
@@ -783,7 +873,12 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
     const sftp = name === 'ssh_upload' || name === 'ssh_download'
     const readOnlyTool = name === 'ssh_status' || name === 'ssh_output'
     const terminal = name === 'ssh_exec' ? {
-      presentCall: args => ({card:'terminal', title:`SSH · ${args.host}`, description:args.command, cwd:args.cwd}),
+      presentCall: args => ({
+        card: 'terminal',
+        title: `SSH · ${args.host}`,
+        description: `${args.command || ''}${formatStdinPreview(args.stdin, 400, false)}`,
+        cwd: args.cwd,
+      }),
       presentResult: (_, r) => ({card:'terminal', output:r.content.filter(c => c.type === 'text').map(c => c.text).join('\n'), exitCode:r.meta?.exitCode}),
     } : {}
     ctx.tools.register({
@@ -802,18 +897,34 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
         const row = sessions.get(agent?.id)
         const alias = selected(agent)
         const mode = sandboxMode(agent)
+        if (name === 'ssh_status') {
+          if (!mode) throw Error('SSH status requires an active session.')
+          if (!alias) {
+            if (args?.metrics) throw Error('No SSH host is currently connected.')
+            const restore = sessionRestoreInfo(row, sessionIdOf(agent))
+            const canAct = canAuthorize(agent)
+            const diag = {
+              connected: false,
+              host: '',
+              permissionMode: mode,
+              canExecute: canAct,
+              ...(restore ? { lastAlias: restore.lastAlias, dropped: restore.dropped, ...(restore.dropReason ? { dropReason: restore.dropReason } : {}), ...(restore.poolOnline ? { poolOnline: true } : {}) } : {}),
+              autoConnectHosts: canAct ? autoHostsWithMeta().map(h => ({ alias: h.alias, note: h.note, defaultCwd: h.defaultCwd })) : [],
+            }
+            return { text: JSON.stringify(diag), data: diag, status: 'ok' }
+          }
+          if (args?.host && args.host !== alias) throw Error('SSH target changed. Check current session target.')
+          const state = await action(agent, args?.metrics ? 'metrics' : 'status', {alias}, signal)
+          return { text: JSON.stringify(state), data: state, status: 'ok' }
+        }
         if (!row || !alias || !mode) throw Error('SSH requires an authorized connection and full access.')
         if (!readOnlyTool && mode !== 'danger-full-access' && !hasApproval()) throw Error('SSH requires an authorized connection and full access.')
         if (name !== 'ssh_output' && args?.host !== alias) throw Error('SSH target changed. Check current session target.')
         if (args.timeout !== undefined && (!Number.isInteger(args.timeout) || args.timeout < 1 || args.timeout > 600)) throw Error('Invalid SSH timeout')
-        if (name === 'ssh_status') {
-          const state = await action(agent, args.metrics ? 'metrics' : 'status', {alias}, signal)
-          return { text: JSON.stringify(state), status: 'ok' }
-        }
         const engine = row.entry?.engine
         if (!readOnlyTool) await ensureApproval(name, args, alias, { agent, signal, callId })
         const cwd = sftp ? await ctx.workingDirectory.ensure(agent, signal) : undefined
-        if (selected(agent) !== alias || sessions.get(agent.id)?.entry?.engine !== engine || !canAuthorize(agent)) {
+        if (selected(agent) !== alias || sessions.get(agent.id)?.entry?.engine !== engine || (!readOnlyTool && !canAuthorize(agent))) {
           throw Error('SSH target or permission changed.')
         }
         let execArgs = args
@@ -828,11 +939,14 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
     }, {
       when: ({agent}) => {
         if (name === 'ssh_connect') return autoHostsWithMeta().length > 0 && canAuthorize(agent)
-        if (!selected(agent)) return false
         const mode = sandboxMode(agent)
-        if (mode === 'danger-full-access') return true
         if (!mode) return false
-        return readOnlyTool ? hasApproval() : hasApproval()
+        if (name === 'ssh_status') {
+          return !!(selected(agent) || (canAuthorize(agent) && autoHostsWithMeta().length > 0) || sessionRestoreInfo(sessions.get(agent?.id), sessionIdOf(agent)))
+        }
+        if (!selected(agent)) return false
+        if (readOnlyTool) return true
+        return mode === 'danger-full-access' || hasApproval()
       },
     })
   }

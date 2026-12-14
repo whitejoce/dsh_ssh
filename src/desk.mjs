@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import path from 'node:path'
 import { createEngine } from './engine.mjs'
 import { login, vaultKey } from './auth.mjs'
@@ -5,6 +6,13 @@ import { vault as windowsVault } from './vault.mjs'
 import { readConfig, previewConfig, saveConfig } from './config.mjs'
 import { defaultConfigPath, resolveConfigFile, readPolicy, getHostPolicy, resolveConnectionMode, saveGlobalPolicy, saveHostPolicy, saveMetricsConfig, getSessionBinding, saveSessionBinding, clearSessionBinding } from './policy.mjs'
 import { formatCredentialHostKey } from './core/transport.mjs'
+
+const pkgVersion = (() => {
+  try {
+    const raw = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+    return typeof raw?.version === 'string' ? raw.version.trim() : ''
+  } catch { return '' }
+})()
 
 const str = description => ({type:'string',description})
 const int = description => ({type:'integer',description})
@@ -340,6 +348,7 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
       }
     })
     return {
+      version: pkgVersion,
       revision: config.revision,
       vault: !!trackedVault.available,
       connectionMode: policy.connectionMode,

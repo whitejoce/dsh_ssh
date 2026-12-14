@@ -245,6 +245,7 @@ body[data-ds-dark-theme] .sshDesk{--ok-text:var(--dsw-alias-state-success-second
 .sshDesk .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.sshDesk .grow{flex:1}.sshDesk .cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sshDesk .bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:10px 16px;border-bottom:0.5px solid var(--edge);background:var(--dsw-alias-bg-base,transparent)}.sshDesk strong{font-size:14px;font-weight:600}
 .sshDesk .bar-left{display:flex;align-items:center;gap:8px;justify-self:start}
+.sshDesk .ver-tag{font-family:var(--ds-font-family-code,"Cascadia Mono","JetBrains Mono",Consolas,monospace);font-size:11px;font-weight:500;line-height:1;padding:3px 6px;border-radius:999px;color:var(--dsw-alias-label-secondary);background:var(--surface-sub);border:0.5px solid var(--dsw-alias-border-l2,rgba(128,128,128,.22));letter-spacing:.01em;user-select:all}
 .sshDesk .bar-center{display:flex;align-items:center;justify-self:center}
 .sshDesk .bar-right{display:flex;align-items:center;gap:4px;justify-self:end}
 .sshDesk .mode-tabs{width:156px}
@@ -2792,7 +2793,8 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             h('div', { className: 'bar' },
               h('div', { className: 'bar-left' },
                 h(IconTerminalOutlineRegular, { size: 15 }),
-                h('strong', { id: 'sshDeskTitle' }, t('title'))),
+                h('strong', { id: 'sshDeskTitle' }, t('title')),
+                overview?.version && h('span', { className: 'ver-tag', title: `dsh-ssh v${overview.version.replace(/^v/i, '')}` }, `v${overview.version.replace(/^v/i, '')}`)),
               h('div', { className: 'bar-center' },
                 h(SegmentedTabs, {
                   items: viewTabs, value: view === 'source' ? 'list' : view,

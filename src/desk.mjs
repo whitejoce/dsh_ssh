@@ -534,9 +534,12 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
     if (kind !== 'status' && kind !== 'overview') touch(map, id, row)
     const status = () => {
       const restore = map === sessions ? sessionRestoreInfo(row, sessionIdOf(sessionRef || row?.session)) : null
+      const cfgPath = activeConfigFile()
+      const customCfg = !file && path.resolve(cfgPath) !== path.resolve(defaultConfigPath) ? path.resolve(cfgPath) : ''
       return {
         ...(row?.entry?.engine?.status() ?? {host:'', hosts:[]}),
         vault: trackedVault.available,
+        ...(customCfg ? { configPath: customCfg } : {}),
         ...(row?.entry?.isolated ? {isolated: true} : {}),
         ...(row?.login ? {switching: row.login.alias} : {}),
         ...(restore ? {
@@ -667,6 +670,38 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
         const liveEngine = findLiveEngine(targetAlias, data.agentId, row)
         if (!liveEngine) throw Error('请先连接这台主机')
         return liveEngine.uploadBytes(data.dir, data.name, data.base64, data.overwrite === true, signal)
+      }
+      case 'readFile': {
+        if (map !== management) throw Error('Unknown SSH action')
+        const targetAlias = data.alias || active(row)
+        if (!targetAlias) throw Error('请先连接这台主机')
+        const liveEngine = findLiveEngine(targetAlias, data.agentId, row)
+        if (!liveEngine) throw Error('请先连接这台主机')
+        return liveEngine.readTextFile(data.path, signal)
+      }
+      case 'mkdir': {
+        if (map !== management) throw Error('Unknown SSH action')
+        const targetAlias = data.alias || active(row)
+        if (!targetAlias) throw Error('请先连接这台主机')
+        const liveEngine = findLiveEngine(targetAlias, data.agentId, row)
+        if (!liveEngine) throw Error('请先连接这台主机')
+        return liveEngine.mkdir(data.dir, data.name, signal)
+      }
+      case 'renameFile': {
+        if (map !== management) throw Error('Unknown SSH action')
+        const targetAlias = data.alias || active(row)
+        if (!targetAlias) throw Error('请先连接这台主机')
+        const liveEngine = findLiveEngine(targetAlias, data.agentId, row)
+        if (!liveEngine) throw Error('请先连接这台主机')
+        return liveEngine.renamePath(data.path, data.newName, signal)
+      }
+      case 'removeFile': {
+        if (map !== management) throw Error('Unknown SSH action')
+        const targetAlias = data.alias || active(row)
+        if (!targetAlias) throw Error('请先连接这台主机')
+        const liveEngine = findLiveEngine(targetAlias, data.agentId, row)
+        if (!liveEngine) throw Error('请先连接这台主机')
+        return liveEngine.removePath(data.path, data.kind, signal)
       }
       case 'credential': {
         if (typeof data.alias !== 'string' || !data.alias || data.alias.length > 255) throw Error('Invalid SSH alias')

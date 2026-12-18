@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
     const ui = require('@deepseek-ai/dsh-client-ui-primitives');
     const {
       Button, Input, Checkbox, Switch, StateDot, Tag, Menu, MenuSurface, SegmentedTabs, Modal, useDismissOnOutsidePointer,
-      DisclosureRow, TerminalBlock, TextShimmer,
+      DisclosureRow, TerminalBlock, ReadBlock, FileTypeIcon, TextShimmer,
       IconSearchOutlineRegular, IconEyeOutlineRegular, IconEyeOffOutlineRegular,
       IconChevronDownOutlineRegular, IconChevronRightOutlineRegular, IconChevronLeftOutlineRegular,
       IconCheckOutlineRegular, IconCloseOutlineRegular, IconPlusOutlineRegular, IconRefreshOutlineRegular,
@@ -27,6 +27,9 @@ window.__ModuleLoader__.load({
     const IconWifiOffOutlineRegular = ui.IconWifiOffOutlineRegular || IconCloseOutlineRegular;
     const IconFolderFallback = svgIcon('M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z');
     const IconFileFallback = svgIcon('M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5');
+    const fileGlyph = (item, size = 16) => FileTypeIcon
+      ? h(FileTypeIcon, item?.kind === 'dir' ? { kind: 'folder', size } : { path: item?.name || 'file', size })
+      : (item?.kind === 'dir' ? h(IconFolderFallback, { size }) : h(IconFileFallback, { size }));
 
     const fields = ['Host', 'HostName', 'Port', 'User', 'IdentityFile', 'ProxyJump'];
     const hints = ['dev', 'dev.example.org', '22', 'ubuntu', '~/.ssh/id_ed25519', 'bastion'];
@@ -210,6 +213,21 @@ window.__ModuleLoader__.load({
       dismissBtn: ['忽略', 'Dismiss'],
       localNode: ['本机', 'Local'],
       samplingMetrics: ['正在采集系统指标…', 'Sampling system metrics…'],
+      openTerminal: ['打开终端', 'Open terminal'],
+      newFolder: ['新建文件夹', 'New folder'],
+      folderNamePrompt: ['输入新文件夹名称', 'Enter new folder name'],
+      folderCreated: ['已创建文件夹', 'Folder created'],
+      renameItem: ['重命名', 'Rename'],
+      renamePrompt: ['输入新名称', 'Enter new name'],
+      renamedOk: ['已重命名', 'Renamed'],
+      deleteItem: ['删除', 'Delete'],
+      deleteItemConfirm: ['确认删除此远程文件或空目录？此操作不可撤销。', 'Delete this remote file or empty directory? This cannot be undone.'],
+      deletedOk: ['已删除', 'Deleted'],
+      copyPath: ['复制路径', 'Copy path'],
+      pathCopied: ['已复制路径', 'Path copied'],
+      previewFile: ['预览', 'Preview'],
+      previewTruncated: ['仅显示前 256 KiB', 'Showing first 256 KiB'],
+      terminalUnavailable: ['当前会话未启用侧栏终端', 'Sidebar terminal is unavailable in this session'],
     };
 
     const SSH_DIRECTIVE_HINTS = {
@@ -493,7 +511,13 @@ body[data-ds-dark-theme] .sshDesk .topo-node.offline{opacity:.68}
 .sshDesk .sftp-list.is-loading{opacity:.54;pointer-events:none}
 .sshDesk .sftp-row{display:grid;grid-template-columns:20px minmax(0,1fr) 82px 132px auto;align-items:center;gap:10px;padding:7px 12px;border-bottom:0.5px solid var(--edge);font-size:12.5px}
 .sshDesk .sftp-row:last-child{border-bottom:0}
-.sshDesk .sftp-row.dir{cursor:pointer}.sshDesk .sftp-row.dir:hover{background:var(--hover)}
+.sshDesk .sftp-row.dir,.sshDesk .sftp-row.file-clickable{cursor:pointer}
+.sshDesk .sftp-row.dir:hover,.sshDesk .sftp-row.file-clickable:hover{background:var(--hover)}
+.sshDesk .sftp-row-acts{display:inline-flex;align-items:center;gap:2px;flex:none}
+.sshDesk .sftp-preview{margin:10px 12px 12px;border:0.5px solid var(--dsw-alias-border-l2,var(--edge));border-radius:var(--dsw-radius-md,8px);overflow:hidden;background:var(--surface-sub)}
+.sshDesk .sftp-preview-head{display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:0.5px solid var(--edge);font-size:12px}
+.sshDesk .sftp-preview-path{font-family:var(--mono);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.sshDesk .sftp-preview-body{max-height:360px;overflow:auto;padding:8px 10px}
 .sshDesk .sftp-name{font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sshDesk .sftp-meta{font-size:11.5px;color:var(--sub);font-variant-numeric:tabular-nums;text-align:right}
 .sshDesk .policy-divider{border-top:0.5px solid var(--edge);margin:2px 0}
@@ -563,6 +587,25 @@ body[data-ds-dark-theme] .sshDesk .topo-node.offline{opacity:.68}
 .dss-header-pill .pill-meta{color:var(--dsw-alias-label-secondary);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dss-header-pill .pill-iso{padding:1px 5px;border-radius:4px;font-size:10.5px;background:color-mix(in srgb,var(--dsw-alias-link,#3b82f6) 16%,transparent);color:var(--dsw-alias-link,#3b82f6)}
 .dss-header-pill[aria-expanded=true]{border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary,#22c55e) 60%,var(--dsw-alias-border-l2));background:color-mix(in srgb,var(--dsw-alias-state-success-primary,#22c55e) 15%,var(--dsw-alias-bg-layer-1))}
+.dss-panel-section{display:flex;flex-direction:column;gap:8px;padding:2px 0;font:inherit;font-size:12px;line-height:1.45;color:var(--dsw-alias-label-primary)}
+.dss-panel-section *{box-sizing:border-box;min-width:0}
+.dss-panel-card{padding:0;display:flex;flex-direction:column;gap:8px;background:transparent;border:0}
+.dss-panel-card.is-dropped{padding-left:8px;border-left:2px solid var(--dsw-alias-state-error-primary,#ef4444)}
+.dss-panel-sep{height:0.5px;background:var(--dsw-alias-border-l1,rgba(128,128,128,.16));margin:1px 0}
+.dss-tri-gauges{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:2px 0}
+.dss-tri-g{display:flex;flex-direction:column;gap:4px}
+.dss-tri-top{display:flex;align-items:baseline;justify-content:space-between;gap:4px;font-size:11px;font-variant-numeric:tabular-nums}
+.dss-tri-top span{color:var(--dsw-alias-label-secondary)}
+.dss-tri-top b{color:var(--dsw-alias-label-primary);font-weight:600}
+.dss-tri-bar{height:3px;border-radius:999px;background:rgba(15,23,42,.09);overflow:hidden}
+body[data-ds-dark-theme] .dss-tri-bar{background:var(--dsw-alias-border-l2,rgba(255,255,255,.14))}
+.dss-tri-bar i{display:block;height:100%;border-radius:999px;background:var(--dsw-alias-state-success-primary,#22c55e);transition:width 180ms ease}
+.dss-tri-bar i.mid{background:var(--dsw-alias-state-warn-primary,#d97706)}
+.dss-tri-bar i.high{background:var(--dsw-alias-state-error-primary,#ef4444)}
+.dss-flat-extras{display:flex;flex-direction:column;gap:4px;max-height:168px;overflow-y:auto}
+.dss-panel-sub{font-family:var(--ds-font-family-code,"Cascadia Mono","JetBrains Mono",Consolas,monospace);font-size:11px;color:var(--dsw-alias-label-tertiary,var(--dsw-alias-label-secondary));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.dss-flat-actions{display:flex;align-items:center;gap:4px;padding-top:2px}
+.dss-flat-actions button{flex:1}
 .dss-pop{position:fixed;z-index:40;width:288px;max-width:calc(100vw - 24px);font:inherit;font-size:12px;line-height:1.45;color:var(--dsw-alias-label-primary)}
 .dss-pop *{box-sizing:border-box;min-width:0}
 .dss-pop-card{padding:10px 12px;display:flex;flex-direction:column;gap:8px;border:0;box-shadow:var(--dsw-elevation-panel,0 6px 22px rgba(15,23,42,.12));--dsw-elevation-stroke-color:var(--dsw-alias-border-l2)}
@@ -775,8 +818,12 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
         });
         const switchOps = snapshot(new Map());
         const metricCache = new Map();
-        let remoteSessionApi = null, uiWorkspaceApi = null, sidebarRightApi = null;
+        let remoteDesktopFilesApi = null, remoteSessionApi = null, uiWorkspaceApi = null, sidebarRightApi = null, webTerminalsApi = null;
         if (typeof ctx.inject === 'function') {
+          ctx.inject(['remote', 'remote.desktopFiles'], sub => {
+            remoteDesktopFilesApi = sub.remote?.desktopFiles || null;
+            sub.effect(() => () => { remoteDesktopFilesApi = null; });
+          });
           ctx.inject(['remote', 'remote.session'], sub => {
             remoteSessionApi = sub.remote?.session || null;
             sub.effect(() => () => { remoteSessionApi = null; });
@@ -789,8 +836,63 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             sidebarRightApi = sub.sidebarRight || null;
             sub.effect(() => () => { sidebarRightApi = null; });
           });
+          ctx.inject(['webTerminals'], sub => {
+            webTerminalsApi = sub.webTerminals || null;
+            sub.effect(() => () => { webTerminalsApi = null; });
+          });
         }
+        const getDesktopFiles = () => remoteDesktopFilesApi || (typeof ctx.get === 'function' ? ctx.get('remote')?.desktopFiles : null);
         const getRemoteSession = () => remoteSessionApi || (typeof ctx.get === 'function' ? ctx.get('remote')?.session : null);
+        const getWebTerminals = () => webTerminalsApi || (typeof ctx.get === 'function' ? ctx.get('webTerminals') : null);
+        const hasNativeOpenFile = () => typeof getDesktopFiles()?.open === 'function' || typeof getRemoteSession()?.openWorkspacePath === 'function';
+        async function openNativeFile(request) {
+          const df = getDesktopFiles();
+          if (typeof df?.open === 'function') return df.open(request);
+          const rs = getRemoteSession();
+          if (typeof rs?.openWorkspacePath === 'function') return rs.openWorkspacePath(request);
+          return null;
+        }
+        function canOpenSshTerminal(sessionId) {
+          const sr = getSidebarRight();
+          return !!(sessionId && typeof sr?.openTabIn === 'function' && typeof sr?.tabsIn === 'function' && typeof getWebTerminals()?.view === 'function');
+        }
+        function openSshTerminal(sessionId, alias, configPath) {
+          const sr = getSidebarRight();
+          const wt = getWebTerminals();
+          if (!sessionId || !alias || typeof sr?.openTabIn !== 'function' || typeof sr?.tabsIn !== 'function' || typeof wt?.view !== 'function') {
+            return false;
+          }
+          const before = new Set(sr.tabsIn(sessionId).map(tab => tab.id));
+          sr.openTabIn(sessionId, 'terminal');
+          const opened = sr.tabsIn(sessionId).find(tab => tab.kind === 'terminal' && !before.has(tab.id));
+          if (!opened) return false;
+          const view = wt.view(sessionId, opened.id, opened.contentId);
+          const safeAlias = /^[A-Za-z0-9_.-]+$/.test(alias) ? alias : `"${alias.replace(/"/g, '\\"')}"`;
+          const cfgFlag = configPath ? `-F "${configPath.replace(/"/g, '\\"')}" ` : '';
+          const cmd = `ssh ${cfgFlag}${safeAlias}\r`;
+          let sent = false;
+          let unsub = null;
+          const trySend = () => {
+            if (sent) return true;
+            const st = view.state?.getSnapshot?.() || view.state?.read?.();
+            if (st?.phase === 'connected' && st?.writable) {
+              sent = true;
+              if (unsub) { unsub(); unsub = null; }
+              clearTimeout(timer);
+              try { void view.rename?.(`SSH · ${alias}`); } catch {}
+              setTimeout(() => { try { view.write?.(cmd, true); } catch {} }, 180);
+              return true;
+            }
+            return false;
+          };
+          const timer = setTimeout(() => {
+            if (unsub) { unsub(); unsub = null; }
+          }, 12000);
+          if (!trySend() && typeof view.state?.subscribe === 'function') {
+            unsub = view.state.subscribe(() => { trySend(); });
+          }
+          return true;
+        }
         const getUiWorkspace = () => uiWorkspaceApi || (typeof ctx.get === 'function' ? ctx.get('uiWorkspace') : null);
         const getSidebarRight = () => sidebarRightApi || (typeof ctx.get === 'function' ? ctx.get('sidebarRight') : null);
         const sessionConnectors = new Map();
@@ -1601,6 +1703,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
           const [credSaved, setCredSaved] = useState(null);
           const [copiedCmd, setCopiedCmd] = useState(false);
           const [sftpState, setSftpState] = useState({ path: '', input: '', parent: '', entries: [], truncated: false, loadedFor: '' });
+          const [sftpPreview, setSftpPreview] = useState(null);
           const [sftpBusy, setSftpBusy] = useState(''), [sftpError, setSftpError] = useState(''), [sftpNotice, setSftpNotice] = useState('');
           const [metricsBusy, setMetricsBusy] = useState(false), [metricsError, setMetricsError] = useState('');
           const sftpReqRef = useRef(0), metricsReqRef = useRef(0);
@@ -1654,6 +1757,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             sftpReqRef.current++; metricsReqRef.current++;
             setAlias(name); setDraft({}); setPreview(null); setSample(null); autoSampleKey.current = ''; railSampleKey.current = '';
             setSftpState({ path: '', input: '', parent: '', entries: [], truncated: false, loadedFor: '' });
+            setSftpPreview(null);
             setSftpBusy(''); setSftpError(''); setSftpNotice(''); setMetricsBusy(false); setMetricsError('');
             setPage(targetPage); setFocusAuth(false); setFailure(''); setNotice('');
           }
@@ -1938,7 +2042,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             const target = alias;
             if (!target) return;
             const req = ++sftpReqRef.current;
-            setSftpBusy('list'); setSftpError(''); setSftpNotice('');
+            setSftpBusy('list'); setSftpError(''); setSftpNotice(''); setSftpPreview(null);
             try {
               const data = await manage('listDir', { alias: target, path: targetPath || '.', ...(sourceAgentId ? { agentId: sourceAgentId } : {}) });
               if (sftpReqRef.current !== req || aliasRef.current !== target) return;
@@ -2017,6 +2121,112 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             } finally {
               if (sftpReqRef.current === req) setSftpBusy('');
             }
+          }
+          async function previewRemote(item) {
+            const target = alias;
+            if (!target || !sftpState.path || sftpBusy || item.kind === 'dir') return;
+            const fullPath = sftpState.path === '/' ? `/${item.name}` : `${sftpState.path}/${item.name}`;
+            const req = ++sftpReqRef.current;
+            setSftpBusy('preview'); setSftpError(''); setSftpNotice('');
+            try {
+              const res = await manage('readFile', { alias: target, path: fullPath, ...(sourceAgentId ? { agentId: sourceAgentId } : {}) });
+              if (sftpReqRef.current !== req || aliasRef.current !== target) return;
+              const rawLines = String(res.text || '').split(/\r?\n/);
+              if (rawLines.length > 1 && rawLines[rawLines.length - 1] === '') rawLines.pop();
+              setSftpPreview({
+                path: res.path,
+                name: res.name || item.name,
+                size: res.size,
+                truncated: !!res.truncated,
+                lines: rawLines.map((text, idx) => ({ number: idx + 1, text })),
+                item,
+              });
+            } catch (err) {
+              if (sftpReqRef.current === req && aliasRef.current === target) setSftpError(err?.message || String(err));
+            } finally {
+              if (sftpReqRef.current === req) setSftpBusy('');
+            }
+          }
+          async function createRemoteDir() {
+            const target = alias;
+            if (!target || sftpBusy) return;
+            const name = window.prompt(t('folderNamePrompt'));
+            if (!name || !name.trim()) return;
+            const targetDir = sftpState.path || entry?.defaultCwd || '.';
+            const req = ++sftpReqRef.current;
+            setSftpBusy('mkdir'); setSftpError(''); setSftpNotice('');
+            try {
+              const res = await manage('mkdir', { alias: target, dir: targetDir, name: name.trim(), ...(sourceAgentId ? { agentId: sourceAgentId } : {}) });
+              const data = await manage('listDir', { alias: target, path: targetDir, ...(sourceAgentId ? { agentId: sourceAgentId } : {}) });
+              if (sftpReqRef.current !== req || aliasRef.current !== target) return;
+              setSftpState({
+                path: data.path, input: data.path, parent: data.parent || '',
+                entries: data.entries || [], truncated: !!data.truncated, loadedFor: target,
+              });
+              setSftpNotice(`${t('folderCreated')}: ${res.path}`);
+            } catch (err) {
+              if (sftpReqRef.current === req && aliasRef.current === target) setSftpError(err?.message || String(err));
+            } finally {
+              if (sftpReqRef.current === req) setSftpBusy('');
+            }
+          }
+          async function renameRemoteItem(item) {
+            const target = alias;
+            if (!target || !sftpState.path || sftpBusy) return;
+            const newName = window.prompt(t('renamePrompt'), item.name);
+            if (!newName || !newName.trim() || newName.trim() === item.name) return;
+            const fullPath = sftpState.path === '/' ? `/${item.name}` : `${sftpState.path}/${item.name}`;
+            const req = ++sftpReqRef.current;
+            setSftpBusy('rename'); setSftpError(''); setSftpNotice('');
+            try {
+              const res = await manage('renameFile', { alias: target, path: fullPath, newName: newName.trim(), ...(sourceAgentId ? { agentId: sourceAgentId } : {}) });
+              const data = await manage('listDir', { alias: target, path: sftpState.path, ...(sourceAgentId ? { agentId: sourceAgentId } : {}) });
+              if (sftpReqRef.current !== req || aliasRef.current !== target) return;
+              setSftpState({
+                path: data.path, input: data.path, parent: data.parent || '',
+                entries: data.entries || [], truncated: !!data.truncated, loadedFor: target,
+              });
+              if (sftpPreview?.path === fullPath) setSftpPreview(null);
+              setSftpNotice(`${t('renamedOk')}: ${res.path}`);
+            } catch (err) {
+              if (sftpReqRef.current === req && aliasRef.current === target) setSftpError(err?.message || String(err));
+            } finally {
+              if (sftpReqRef.current === req) setSftpBusy('');
+            }
+          }
+          async function removeRemoteItem(item) {
+            const target = alias;
+            if (!target || !sftpState.path || sftpBusy) return;
+            const fullPath = sftpState.path === '/' ? `/${item.name}` : `${sftpState.path}/${item.name}`;
+            const ok = await askConfirm({
+              title: t('deleteItem'),
+              description: `${fullPath}\n${t('deleteItemConfirm')}`,
+              confirmLabel: t('deleteItem'),
+            });
+            if (!ok) return;
+            const req = ++sftpReqRef.current;
+            setSftpBusy('remove'); setSftpError(''); setSftpNotice('');
+            try {
+              await manage('removeFile', { alias: target, path: fullPath, kind: item.kind, ...(sourceAgentId ? { agentId: sourceAgentId } : {}) });
+              const data = await manage('listDir', { alias: target, path: sftpState.path, ...(sourceAgentId ? { agentId: sourceAgentId } : {}) });
+              if (sftpReqRef.current !== req || aliasRef.current !== target) return;
+              setSftpState({
+                path: data.path, input: data.path, parent: data.parent || '',
+                entries: data.entries || [], truncated: !!data.truncated, loadedFor: target,
+              });
+              if (sftpPreview?.path === fullPath) setSftpPreview(null);
+              setSftpNotice(`${t('deletedOk')}: ${item.name}`);
+            } catch (err) {
+              if (sftpReqRef.current === req && aliasRef.current === target) setSftpError(err?.message || String(err));
+            } finally {
+              if (sftpReqRef.current === req) setSftpBusy('');
+            }
+          }
+          function copyRemotePath(fullPath) {
+            if (!fullPath) return;
+            void navigator.clipboard.writeText(fullPath).then(() => {
+              setSftpNotice(`${t('pathCopied')}: ${fullPath}`);
+            }).catch(() => {});
           }
           function saveCustomMetrics() {
             let parsed;
@@ -2097,9 +2307,8 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             if (!cfgFile && !cfgDir) return;
             setFailure('');
             try {
-              const rs = getRemoteSession();
-              if (cfgFile && typeof rs?.openWorkspacePath === 'function') {
-                const res = await rs.openWorkspacePath({ path: cfgFile, action: 'reveal' });
+              if (cfgFile && hasNativeOpenFile()) {
+                const res = await openNativeFile({ path: cfgFile, action: 'reveal' });
                 if (res?.ok) return;
               }
               const fm = openApps.find(a => FILE_MANAGER_APPS.has(a));
@@ -2120,9 +2329,8 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             setFailure('');
             try {
               if (appId === '__default__') {
-                const rs = getRemoteSession();
-                if (cfgFile && typeof rs?.openWorkspacePath === 'function') {
-                  const res = await rs.openWorkspacePath({ path: cfgFile, action: 'open' });
+                if (cfgFile && hasNativeOpenFile()) {
+                  const res = await openNativeFile({ path: cfgFile, action: 'open' });
                   if (res?.ok) return;
                 }
                 setFailure(t('openFailed'));
@@ -2629,6 +2837,11 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
               }),
               connected && h(Button, {
                 variant: 'outline', size: 'sm', disabled: !!busy || !!sftpBusy,
+                icon: h(IconPlusOutlineRegular, { size: 13 }),
+                onClick: () => void createRemoteDir(),
+              }, t('newFolder')),
+              connected && h(Button, {
+                variant: 'outline', size: 'sm', disabled: !!busy || !!sftpBusy,
                 icon: sftpBusy === 'upload' ? h(StateDot, { state: 'ongoing', size: 12 }) : h(IconUploadOutlineRegular, { size: 13 }),
                 onClick: () => fileInputRef.current?.click(),
               }, t('uploadFile')),
@@ -2671,22 +2884,65 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                       const mtimeText = item.mtime ? new Date(item.mtime).toLocaleString([], { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
                       return h('div', {
                         key: item.name,
-                        className: 'sftp-row' + (isDir ? ' dir' : ''),
-                        onClick: () => { if (isDir && !busy && !sftpBusy) void loadDir(nextPath); },
+                        className: 'sftp-row' + (isDir ? ' dir' : ' file-clickable'),
+                        onClick: () => {
+                          if (busy || sftpBusy) return;
+                          if (isDir) void loadDir(nextPath);
+                          else void previewRemote(item);
+                        },
                       },
-                      isDir ? h(IconFolderFallback, { size: 15 }) : h(IconFileFallback, { size: 15 }),
-                      h('span', { className: 'sftp-name', title: item.name }, item.name + (isDir ? '/' : item.kind === 'link' ? ' @' : '')),
+                      fileGlyph(item, 16),
+                      h('span', { className: 'sftp-name', title: nextPath }, item.name + (isDir ? '/' : item.kind === 'link' ? ' @' : '')),
                       h('span', { className: 'sftp-meta' }, isDir ? '—' : formatBytes(item.size)),
                       h('span', { className: 'sftp-meta' }, mtimeText),
-                      !isDir
-                        ? h(Button, {
+                      h('span', { className: 'sftp-row-acts' },
+                        h(Button, {
+                          variant: 'ghost', size: 'sm', className: 'icon-only', disabled: !!busy || !!sftpBusy,
+                          title: t('copyPath'), 'aria-label': t('copyPath'),
+                          icon: h(IconCopyOutlineRegular, { size: 13 }),
+                          onClick: e => { e.stopPropagation(); copyRemotePath(nextPath); },
+                        }),
+                        h(Button, {
+                          variant: 'ghost', size: 'sm', className: 'icon-only', disabled: !!busy || !!sftpBusy,
+                          title: t('renameItem'), 'aria-label': t('renameItem'),
+                          icon: h(IconEditOutlineRegular, { size: 13 }),
+                          onClick: e => { e.stopPropagation(); void renameRemoteItem(item); },
+                        }),
+                        !isDir && h(Button, {
                           variant: 'ghost', size: 'sm', className: 'icon-only', disabled: !!busy || !!sftpBusy,
                           title: t('downloadFile'), 'aria-label': t('downloadFile'),
                           icon: h(IconDownloadOutlineRegular, { size: 13 }),
                           onClick: e => { e.stopPropagation(); void downloadRemote(item); },
-                        })
-                        : h('span', { style: { width: 28 } }));
-                    }))));
+                        }),
+                        h(Button, {
+                          variant: 'ghost', size: 'sm', className: 'icon-only', disabled: !!busy || !!sftpBusy,
+                          title: t('deleteItem'), 'aria-label': t('deleteItem'),
+                          icon: h(IconTrashOutlineRegular, { size: 13 }),
+                          onClick: e => { e.stopPropagation(); void removeRemoteItem(item); },
+                        })));
+                    })),
+                sftpPreview && h('div', { className: 'sftp-preview' },
+                  h('div', { className: 'sftp-preview-head' },
+                    fileGlyph(sftpPreview.item, 15),
+                    h('span', { className: 'sftp-preview-path', title: sftpPreview.path }, sftpPreview.path),
+                    sftpPreview.truncated && h(Tag, { tone: 'warn' }, t('previewTruncated')),
+                    h(Button, {
+                      variant: 'ghost', size: 'sm', className: 'icon-only',
+                      title: t('downloadFile'), 'aria-label': t('downloadFile'),
+                      icon: h(IconDownloadOutlineRegular, { size: 13 }),
+                      onClick: () => void downloadRemote(sftpPreview.item),
+                    }),
+                    h(Button, {
+                      variant: 'ghost', size: 'sm', className: 'icon-only',
+                      title: t('close'), 'aria-label': t('close'),
+                      icon: h(IconCloseOutlineRegular, { size: 13 }),
+                      onClick: () => setSftpPreview(null),
+                    })),
+                  h('div', { className: 'sftp-preview-body' },
+                    ReadBlock
+                      ? h(ReadBlock, { label: sftpPreview.name, lines: sftpPreview.lines, maxLines: 200 })
+                      : h('pre', { style: { margin: 0, fontSize: 12, fontFamily: 'var(--mono)', whiteSpace: 'pre-wrap' } },
+                          sftpPreview.lines.map(l => l.text).join('\n'))))));
           }
 
           function renderSourceView() {
@@ -2706,7 +2962,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             const canPick = !!(overview?.canPickDir ?? config?.canPickDir);
             const pathDirty = configPathDraft.trim() !== activePath;
             const editorApps = openApps.filter(a => !FILE_MANAGER_APPS.has(a) && !TERMINAL_APPS.has(a));
-            const hasNativeOpen = typeof getRemoteSession()?.openWorkspacePath === 'function';
+            const hasNativeOpen = hasNativeOpenFile();
             const canReveal = hasNativeOpen || openApps.some(a => FILE_MANAGER_APPS.has(a));
             const canOpenEditor = hasNativeOpen || editorApps.length > 0;
             const isZh = (ctx.locale?.current?.() || navigator.language || '').toLowerCase().startsWith('zh');
@@ -3264,24 +3520,23 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             const valid = Number.isFinite(pct);
             const lvl = !valid ? '' : pct >= 85 ? 'high' : pct >= 65 ? 'mid' : '';
             const detail = String(raw || '').replace(/\s*\([0-9.]+%\)\s*$/, '').trim();
-            return h('div', { key, className: 'dss-pop-g' },
-              h('div', { className: 'dss-pop-g-top' },
-                h('span', { title: raw || '' }, t(key), detail && detail !== raw ? ` · ${detail}` : ''),
+            return h('div', { key, className: 'dss-tri-g', title: `${t(key)}${detail && detail !== raw ? ': ' + detail : ''}${valid ? ' (' + Math.round(pct) + '%)' : ''}` },
+              h('div', { className: 'dss-tri-top' },
+                h('span', null, t(key)),
                 h('b', null, valid ? `${Math.round(pct)}%` : '—')),
-              h('div', { className: 'dss-pop-bar' }, h('i', { className: lvl, style: { width: (valid ? pct : 0) + '%' } })));
+              h('div', { className: 'dss-tri-bar' }, h('i', { className: lvl, style: { width: (valid ? pct : 0) + '%' } })));
           };
 
-          const card = pos.visible && createPortal(
-            h('aside', {
-              className: 'dss-pop',
-              'aria-label': label,
-              style: { top: pos.top, right: pos.right },
-            },
+          const showTermBtn = live && canOpenSshTerminal(sid);
+          const arch = osParts.length >= 3 ? osParts[2] : '';
+          const headSub = [arch, lat ? lat.replace(/\s+/g, '') : ''].filter(Boolean).join(' · ');
+
+          return h('div', { className: 'dss-panel-section', 'aria-label': label },
             dropped
-              ? h(MenuSurface, { className: 'dss-pop-card is-dropped', role: 'alert' },
+              ? h('div', { className: 'dss-panel-card is-dropped', role: 'alert' },
                   h('div', { className: 'dss-pop-head' },
                     h(StateDot, { state: 'error', size: 8 }),
-                    h('strong', { className: 'cut', style: { fontSize: 13.5, fontWeight: 600 } }, label),
+                    h('strong', { className: 'cut', style: { fontSize: 13, fontWeight: 600 } }, label),
                     h('span', { style: { flex: 1 } }),
                     h(Tag, { tone: 'danger' }, t('droppedTitle'))),
                   h('div', { className: 'dss-pop-hint' }, status?.dropReason || t('droppedHint')),
@@ -3293,11 +3548,11 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                       onClick: () => void triggerConnect(label, true),
                     }, t('swReconnect')),
                     h(Button, {
-                      variant: 'outline', size: 'sm', disabled: !!busy,
+                      variant: 'ghost', size: 'sm', disabled: !!busy,
                       onClick: () => void dismissRestore(),
                     }, t('dismissBtn'))))
               : restoreAlias
-              ? h(MenuSurface, { className: 'dss-pop-card is-restore', role: 'status' },
+              ? h('div', { className: 'dss-panel-card is-restore', role: 'status' },
                   h('div', { className: 'dss-pop-head' },
                     h(StateDot, { state: status?.poolOnline ? 'done' : 'idle', size: 8 }),
                     h('span', { style: { color: 'var(--dsw-alias-label-secondary)', flexShrink: 0 } }, t('restoreTitle')),
@@ -3311,18 +3566,19 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                       onClick: () => void triggerConnect(restoreAlias, false),
                     }, t('restoreBtn')),
                     h(Button, {
-                      variant: 'outline', size: 'sm', disabled: !!busy,
+                      variant: 'ghost', size: 'sm', disabled: !!busy,
                       onClick: () => void dismissRestore(),
                     }, t('dismissBtn'))))
-              : h(MenuSurface, { className: 'dss-pop-card' + (collapsed ? ' is-collapsed' : '') },
+              : h('div', { className: 'dss-panel-card' + (collapsed ? ' is-collapsed' : '') },
               h('div', {
                 className: 'dss-pop-head' + (collapsed ? ' is-clickable' : ''),
                 onClick: collapsed ? () => setCollapsed(false) : undefined,
               },
                 h(StateDot, { state: switching ? 'ongoing' : live ? 'done' : 'error', size: 8 }),
-                h('strong', { className: 'cut', style: { fontSize: 13.5, fontWeight: 600 } }, label),
+                h('strong', { className: 'cut', style: { fontSize: 13, fontWeight: 600 } }, label),
                 status?.isolated && h(Tag, { tone: 'info' }, t('isolatedTag')),
-                h('span', { style: { flex: 1 } }),
+                !collapsed && headSub && h('span', { className: 'dss-panel-sub', title: d?.os || '' }, headSub),
+                (!headSub || collapsed) && h('span', { style: { flex: 1 } }),
                 collapsed && live && (cpuPct || memPct || lat) && h('span', { className: 'dss-pop-mini', title: miniTip },
                   cpuPct && h('span', { className: 'dss-pop-chip' + miniLvl(cpuPct) }, h('i', null, t('cpu')), h('b', null, `${Math.round(Number(cpuPct))}%`)),
                   cpuPct && memPct && h('span', { className: 'dss-pop-sep', 'aria-hidden': true }),
@@ -3343,33 +3599,35 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                   onClick: e => { e.stopPropagation(); setCollapsed(v => !v); },
                 })),
               !collapsed && h(Fragment, null,
-                shortOs && h('div', { className: 'dss-pop-kernel', title: d.os }, shortOs),
                 err && h('div', { className: 'dss-error', role: 'alert' }, err),
-                live && h('div', { className: 'dss-pop-gauges' },
+                live && h('div', { className: 'dss-tri-gauges' },
                   popGauge('cpu', d?.cpu),
                   popGauge('memory', d?.memory),
                   popGauge('disk', d?.disk)),
-                live && Array.isArray(d?.extras) && d.extras.length > 0 && h('div', { className: 'dss-pop-extras' },
-                  d.extras.map(ex => h('div', { key: ex.key, className: 'dss-pop-extra-row', title: `${ex.label}: ${ex.value}` },
-                    h('span', null, ex.label),
-                    h('b', null, ex.value)))),
-                live && h('div', { className: 'dss-pop-meta' },
-                  h('span', null, `${t('uptime')} ${d?.uptime || '—'}`),
-                  h('span', null, `${t('channels')} ${hostInfo?.activeChannels || 0}${lat ? ' · ' + lat : ''}`)),
-                d?.load && h('div', { className: 'dss-pop-meta' },
-                  h('span', null, `${t('loadShort')}: ${d.load.split(/\s+/).join(' · ')}`),
-                  cached?.time && h('span', null, cached.time)),
-                h('div', { className: 'dss-pop-actions' },
+                live && Array.isArray(d?.extras) && d.extras.length > 0 && h(Fragment, null,
+                  h('div', { className: 'dss-panel-sep' }),
+                  h('div', { className: 'dss-flat-extras' },
+                    d.extras.map(ex => h('div', { key: ex.key, className: 'dss-pop-extra-row', title: `${ex.label}: ${ex.value}` },
+                      h('span', null, ex.label),
+                      h('b', null, ex.value))))),
+                live && h(Fragment, null,
+                  h('div', { className: 'dss-panel-sep' }),
+                  h('div', { className: 'dss-pop-meta', title: shortOs || '' },
+                    h('span', null, `${t('uptime')} ${d?.uptime || '—'}`),
+                    d?.load
+                      ? h('span', null, `${t('loadShort')} ${d.load.split(/\s+/).join(' · ')}`)
+                      : h('span', null, `${t('channels')} ${hostInfo?.activeChannels || 0}`))),
+                h('div', { className: 'dss-flat-actions' },
+                  showTermBtn && h(Button, {
+                    variant: 'ghost', size: 'sm',
+                    icon: h(IconTerminalOutlineRegular, { size: 13 }),
+                    onClick: () => { if (!openSshTerminal(sid, label, status?.configPath)) setErr(t('terminalUnavailable')); },
+                  }, t('openTerminal')),
                   h(Button, {
-                    variant: 'outline', size: 'sm',
+                    variant: 'ghost', size: 'sm',
                     icon: h(IconRightUpOutlineRegular, { size: 13 }),
                     onClick: () => openDesk(label, 'config', sid),
-                  }, t('hostDetails')))))),
-            document.body);
-
-          return h(Fragment, null,
-            h('span', { ref: anchorRef, className: 'dss-pop-anchor', 'aria-hidden': true }),
-            card);
+                  }, t('hostDetails'))))));
         }
 
         function SshRightPane({ deskId, sessionId, t }) {
@@ -3580,7 +3838,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                       className: 'sftp-row' + (isDir ? ' dir' : ''),
                       onClick: () => { if (isDir && !busy) void loadDir(nextPath); },
                     },
-                    isDir ? h(IconFolderFallback, { size: 14 }) : h(IconFileFallback, { size: 14 }),
+                    fileGlyph(item, 15),
                     h('span', { className: 'sftp-name', title: item.name }, item.name + (isDir ? '/' : '')),
                     h('span', { className: 'sftp-meta' }, isDir ? '—' : fmtSize(item.size)),
                     !isDir
@@ -3599,7 +3857,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
         ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: panel, locale: ns }, Desk));
         ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({ name: 'sidebar.panellist', id: panel, locale: ns, order: 20, label: () => tr('title') }, SidebarIcon));
         ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({ name: 'conversation.input.dock', id: 'sshDesk.challenge', order: 30, locale: ns }, Dock));
-        ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register({ name: 'conversation.session.header.utilities', id: 'sshDesk.headerStatus', order: 20, locale: ns, inject: deskId => ({ deskId }) }, HeaderSshPill));
+        ctx.slots.inject('conversation.session.panel.section', () => ctx.slots.register({ name: 'conversation.session.panel.section', id: 'sshDesk.sessionPanel', order: 20, label: () => tr('title'), locale: ns, inject: deskId => ({ deskId }) }, HeaderSshPill));
         if (typeof ctx.inject === 'function') {
           ctx.inject(['sidebarRightTabs'], sub => {
             sub.effect(() => sub.sidebarRightTabs.register({

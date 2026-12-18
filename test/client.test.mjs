@@ -42,7 +42,7 @@ test('SSH sidebar selects the registered panel, composer switcher, and native to
     assert.equal(props.hero,slot.includes('hero'))
   }
   assert.ok(entries.has('conversation.input.dock'))
-  assert.ok(entries.has('conversation.session.header.utilities'))
+  assert.ok(entries.has('conversation.session.panel.section'))
   assert.ok(entries.has('sidebar.right.pane.tab'))
   for (const key of ['ssh_exec', 'ssh_upload', 'ssh_download', 'ssh_connect', 'ssh_status', 'ssh_output']) {
     assert.ok(toolViews.has(key), `missing tool.call.toolview registration for ${key}`)
@@ -52,24 +52,36 @@ test('SSH sidebar selects the registered panel, composer switcher, and native to
   }
 })
 
-// Verify every directly destructured @deepseek-ai/dsh-client-ui-primitives symbol exists in the installed DSH web bundle.
+// Verify every directly destructured @deepseek-ai/dsh-client-ui-primitives symbol exists in the installed DSH package.
 test('every ui-primitives import exists in the installed DSH frontend bundle', t => {
   const candidates = [
     process.env.DSH_INSTALL_DIR,
     process.env.APPDATA && path.join(process.env.APPDATA, 'npm', 'node_modules', '@deepseek-ai', 'dsh'),
   ].filter(Boolean)
-  let assetsDir = ''
+  let primDir = ''
   for (const base of candidates) {
-    const dir = path.join(base, 'node_modules', '@deepseek-ai', 'dsh-web-frontend', 'dist', 'assets')
-    if (existsSync(dir)) { assetsDir = dir; break }
+    const dir = path.join(base, 'node_modules', '@deepseek-ai', 'dsh-client-ui-primitives', 'lib', 'types', 'client')
+    if (existsSync(path.join(dir, 'index.d.ts'))) { primDir = dir; break }
   }
-  if (!assetsDir) { t.skip('Installed DSH web frontend assets not found'); return }
-  const indexFile = readdirSync(assetsDir).find(f => /^index-.*\.js$/.test(f))
-  if (!indexFile) { t.skip('DSH web frontend index bundle not found'); return }
-  const bundle = readFileSync(path.join(assetsDir, indexFile), 'utf8')
-  const match = bundle.match(/DK=Object\.freeze\(Object\.defineProperty\(\{([\s\S]*?)\},Symbol\.toStringTag/)
-  if (!match) { t.skip('DSH ui-primitives export table not found in bundle'); return }
-  const exported = new Set([...match[1].matchAll(/([A-Za-z0-9_$]+):/g)].map(m => m[1]))
+  if (!primDir) { t.skip('Installed DSH ui-primitives type declarations not found'); return }
+  const exported = new Set()
+  const collectExports = dtsPath => {
+    if (!existsSync(dtsPath)) return
+    const text = readFileSync(dtsPath, 'utf8')
+    for (const m of text.matchAll(/export\s*\{([^}]+)\}/g)) {
+      for (const part of m[1].split(',')) {
+        const clean = part.replace(/^type\s+/, '').trim()
+        const name = clean.includes(' as ') ? clean.split(/\s+as\s+/)[1].trim() : clean
+        if (name) exported.add(name)
+      }
+    }
+    for (const m of text.matchAll(/export\s+(?:declare\s+)?(?:const|function|class)\s+([A-Za-z0-9_$]+)/g)) {
+      exported.add(m[1])
+    }
+  }
+  collectExports(path.join(primDir, 'index.d.ts'))
+  collectExports(path.join(primDir, 'icons', 'index.d.ts'))
+  assert.ok(exported.size > 0, 'Expected non-empty ui-primitives export set')
 
   const source = readFileSync(new URL('../src/client.js', import.meta.url), 'utf8')
   const destruct = source.match(/const\s*\{([^{}]*)\}\s*=\s*ui;/)

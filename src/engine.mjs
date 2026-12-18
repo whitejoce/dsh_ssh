@@ -26,6 +26,7 @@ const nonempty = s => typeof s === 'string' && s.trim() && !s.includes('\0');
 const positive = n => n === undefined || (Number.isSafeInteger(n) && n > 0);
 const invalid = { status: 'error', text: 'Invalid SSH tool or arguments.' };
 const MAX_BROWSER_FILE_BYTES = 8 * 1024 * 1024;
+const MAX_PREVIEW_BYTES = 256 * 1024; // 256 KiB read-only preview cap
 const MAX_LIST_ENTRIES = 500;
 const MAX_STDIN_BYTES = 512 * 1024; // 512 KiB stdin cap for ssh_exec
 const TURN_OUTPUT_LIMIT_BYTES = 131072; // 128 KiB per session turn
@@ -518,6 +519,99 @@ export function createEngine() {
           stream.end(buf);
         });
         return { path: targetPath, size: buf.length };
+      }));
+    },
+    async readTextFile(remotePath, signal) {
+      if (!connected()) throw new Error(errors.denied);
+      if (!nonempty(remotePath)) throw new Error('Invalid remote path.');
+      const transport = current.transport();
+      if (!transport?.withSftp) throw new Error('SFTP unavailable.');
+      return scoped(current, signal, (_, s) => transport.withSftp(s, async sftp => {
+        const absPath = await resolveRemoteTarget(sftp, remotePath);
+        const stats = await sftpCall(cb => sftp.stat(absPath, cb));
+        if (entryKind(stats) === 'dir') throw new Error('Cannot preview a directory.');
+        const size = Number(stats?.size || 0);
+        const chunks = [];
+        let total = 0;
+        let truncated = false;
+        await new Promise((resolve, reject) => {
+          const stream = sftp.createReadStream(absPath, { start: 0, end: MAX_PREVIEW_BYTES });
+          const onAbort = () => { stream.destroy(new Error(errors.aborted)); };
+          s.addEventListener('abort', onAbort, { once: true });
+          stream.on('data', chunk => {
+            if (total >= MAX_PREVIEW_BYTES) { truncated = true; return; }
+            const remaining = MAX_PREVIEW_BYTES - total;
+            if (chunk.length > remaining) {
+              chunks.push(chunk.subarray(0, remaining));
+              total += remaining;
+              truncated = true;
+              stream.destroy();
+            } else {
+              chunks.push(chunk);
+              total += chunk.length;
+            }
+          });
+          stream.on('error', err => {
+            s.removeEventListener('abort', onAbort);
+            if (truncated) resolve();
+            else reject(err);
+          });
+          stream.on('end', () => { s.removeEventListener('abort', onAbort); resolve(); });
+          stream.on('close', () => { s.removeEventListener('abort', onAbort); resolve(); });
+        });
+        const buf = Buffer.concat(chunks);
+        if (buf.includes(0)) throw new Error('Binary file cannot be previewed as text.');
+        const text = buf.toString('utf8');
+        return {
+          path: absPath,
+          name: path.posix.basename(absPath),
+          size,
+          truncated: truncated || size > MAX_PREVIEW_BYTES,
+          text,
+        };
+      }));
+    },
+    async mkdir(remoteDir, name, signal) {
+      if (!connected()) throw new Error(errors.denied);
+      if (!nonempty(name) || name === '.' || name === '..' || /[/\\\0]/.test(name)) {
+        throw new Error('Invalid directory name.');
+      }
+      const transport = current.transport();
+      if (!transport?.withSftp) throw new Error('SFTP unavailable.');
+      return scoped(current, signal, (_, s) => transport.withSftp(s, async sftp => {
+        const baseDir = await resolveRemoteTarget(sftp, remoteDir || '.');
+        const targetPath = path.posix.join(baseDir, name.trim());
+        await sftpCall(cb => sftp.mkdir(targetPath, cb));
+        return { path: targetPath };
+      }));
+    },
+    async renamePath(remotePath, newName, signal) {
+      if (!connected()) throw new Error(errors.denied);
+      if (!nonempty(remotePath) || !nonempty(newName) || newName === '.' || newName === '..' || /[/\\\0]/.test(newName)) {
+        throw new Error('Invalid file or directory name.');
+      }
+      const transport = current.transport();
+      if (!transport?.withSftp) throw new Error('SFTP unavailable.');
+      return scoped(current, signal, (_, s) => transport.withSftp(s, async sftp => {
+        const absPath = await resolveRemoteTarget(sftp, remotePath);
+        const parentDir = path.posix.dirname(absPath);
+        const targetPath = path.posix.join(parentDir, newName.trim());
+        if (targetPath === absPath) return { path: targetPath };
+        await sftpCall(cb => sftp.rename(absPath, targetPath, cb));
+        return { path: targetPath };
+      }));
+    },
+    async removePath(remotePath, kind, signal) {
+      if (!connected()) throw new Error(errors.denied);
+      if (!nonempty(remotePath)) throw new Error('Invalid remote path.');
+      const transport = current.transport();
+      if (!transport?.withSftp) throw new Error('SFTP unavailable.');
+      return scoped(current, signal, (_, s) => transport.withSftp(s, async sftp => {
+        const absPath = await resolveRemoteTarget(sftp, remotePath);
+        if (absPath === '/' || absPath === '.') throw new Error('Refusing to remove root directory.');
+        if (kind === 'dir') await sftpCall(cb => sftp.rmdir(absPath, cb));
+        else await sftpCall(cb => sftp.unlink(absPath, cb));
+        return { removed: absPath };
       }));
     },
     async run(name, args, signal, cwd, sessionKey) {

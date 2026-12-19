@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createEngine } from './engine.mjs'
@@ -64,10 +65,10 @@ const specs = {
   ssh_upload: ['Upload a local file or directory over SFTP to the selected SSH host.', uploadProps, ['host', 'localPath', 'remotePath']],
   ssh_download: ['Download a remote file or directory over SFTP from the selected SSH host to the local machine.', downloadProps, ['host', 'remotePath', 'localPath']],
   ssh_status: [
-    'Read the current SSH connection state, authorized auto-connect hosts, or sample read-only Linux resource usage on the selected host (up to 8 custom metrics, 3s timeout and 240 chars each). Can be called without host to inspect session state.',
+    'Read the current SSH connection state, authorized auto-connect hosts, or sample read-only Linux resource usage on the selected host. Can be called without host to inspect session state.',
     {
       host: str('Optional SSH alias. Defaults to the currently connected host.', {minLength:1}),
-      metrics: {type:'boolean', default:false, description:'Run read-only Linux resource checks (CPU, memory, disk, uptime, load, latency, and up to 8 custom metrics) on the connected host.'},
+      metrics: {type:'boolean', default:false, description:'Run read-only Linux resource checks (CPU, memory, disk, uptime, load, latency) on the connected host.'},
     },
     [],
   ],
@@ -151,9 +152,17 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
   }
   const active = row => !row?.login && connected(row?.entry?.engine?.status())
   const selected = agent => active(sessions.get(agent?.id))
-  const sessionIdOf = ref => (typeof ref === 'string' ? ref : (typeof ref?.session === 'string' ? ref.session : ''))
+  const sessionIdOf = ref => {
+    const session = ref?.session ?? ref
+    return typeof session === 'string' ? session : typeof session?.id === 'string' ? session.id : ''
+  }
+  const recent = new Map()
   const rememberSessionHost = (sessionId, alias) => {
-    if (!sessionId || !alias) return
+    if (!alias) return
+    recent.delete(alias)
+    recent.set(alias, Date.now())
+    if (recent.size > 60) recent.delete(recent.keys().next().value)
+    if (!sessionId) return
     try { saveSessionBinding(sessionId, alias, file) } catch {}
   }
   const forgetSessionHost = sessionId => {
@@ -198,9 +207,12 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
     } catch { return [] }
   }
 
+  const retirements = new WeakMap()
   function retire(engine) {
     if (!engine) return
+    if (retirements.has(engine)) return retirements.get(engine)
     const work = Promise.resolve().then(() => engine.dispose()).catch(() => {}).finally(() => closing.delete(work))
+    retirements.set(engine, work)
     closing.add(work)
     return work
   }
@@ -215,6 +227,7 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
   function refreshStandbyTimer(entry) {
     if (!entry || entry.isolated) return
     clearStandbyTimer(entry)
+    if (pool.get(entry.alias) !== entry || retirements.has(entry.engine)) return
     // Only reap entries held exclusively by standbyRow (no live sessions or active management scope).
     if (entry.refs.size !== 1 || !entry.refs.has(standbyRow)) return
     let idleMin = 15
@@ -259,12 +272,28 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
     return prev
   }
 
+  function newEntry(alias, engine, revision, isolated) {
+    const endpoint = Object.freeze({ ...engine.endpoint?.() })
+    return { alias, engine, revision, isolated, refs: new Set(), endpoint,
+      connectionId: randomUUID(), configPath: activeConfigFile() }
+  }
+
+  function currentRevision() {
+    try { return readConfig(activeConfigFile()).revision } catch { return '' }
+  }
+
+  function describe(entry, revision) {
+    return entry ? { connectionId: entry.connectionId, endpoint: entry.endpoint,
+      configChanged: entry.revision !== revision, connectedConfigPath: entry.configPath } : {}
+  }
+
   function promotePoolEntry(alias, engine, revision) {
     const existing = pool.get(alias)
-    const entry = { alias, engine, revision, refs: new Set(), isolated: false }
+    const entry = newEntry(alias, engine, revision, false)
     pool.set(alias, entry)
     if (existing && existing !== entry) {
       clearStandbyTimer(existing)
+      existing.refs.delete(standbyRow)
       // Detach existing pool slot; old refs keep their old entry until released or replaced.
       if (existing.refs.size === 0) retire(existing.engine)
     }
@@ -272,7 +301,7 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
   }
 
   function createIsolatedEntry(alias, engine, revision) {
-    return { alias, engine, revision, refs: new Set(), isolated: true }
+    return newEntry(alias, engine, revision, true)
   }
 
   function cancel(row) {
@@ -294,7 +323,10 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
     const waits = []
     for (const row of [...sessions.values(), ...management.values()]) {
       if (row.login?.alias === alias) waits.push(cancel(row))
-      if (row.entry?.alias === alias) waits.push(unbind(row))
+      if (row.entry?.alias === alias) {
+        if (row.agentId) forgetSessionHost(sessionIdOf(row.session))
+        waits.push(unbind(row))
+      }
     }
     const entry = pool.get(alias)
     if (entry) {
@@ -317,31 +349,59 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
     return connected(entry.engine.status()) === alias ? entry : null
   }
 
-  function findLiveEngine(alias, preferredAgentId, manageRow) {
-    if (manageRow && active(manageRow) === alias) {
-      refreshStandbyTimer(manageRow.entry)
-      return manageRow.entry.engine
+  function findEntry(alias, preferredAgentId, manageRow, revision) {
+    let stale
+    const live = entry => {
+      if (entry?.alias !== alias || connected(entry.engine.status()) !== alias) return
+      if (entry.revision === revision) return entry
+      stale ??= entry
     }
-    if (preferredAgentId) {
-      const sRow = sessions.get(preferredAgentId)
-      if (sRow && active(sRow) === alias) return sRow.entry.engine
+    const selected = live(sessions.get(preferredAgentId)?.entry) || live(manageRow?.entry) || live(pool.get(alias))
+    if (selected) return selected
+    for (const session of sessions.values()) {
+      const match = live(session.entry)
+      if (match) return match
     }
-    const pooled = pool.get(alias)
-    if (pooled && connected(pooled.engine.status()) === alias) {
-      refreshStandbyTimer(pooled)
-      return pooled.engine
-    }
-    for (const sRow of sessions.values()) {
-      if (active(sRow) === alias) return sRow.entry.engine
-    }
-    return null
+    return stale
   }
 
-  function buildOverview() {
+  function requireEntry(data, row, strictSession = false) {
+    const alias = data.alias || active(row)
+    const revision = currentRevision()
+    const entry = strictSession ? row?.entry : findEntry(alias, data.agentId, row, revision)
+    if (!alias || !entry || connected(entry.engine.status()) !== alias) throw Error('请先连接这台主机')
+    if (entry.revision !== revision) throw Error('SSH 配置已更改，请重新连接后再操作')
+    if (data.connectionId && data.connectionId !== entry.connectionId) throw Error('SSH 连接已切换，请刷新后重试')
+    refreshStandbyTimer(entry)
+    return entry
+  }
+
+  async function sampleMetrics(entry, signal, includeCustom, refresh) {
+    const metrics = readPolicy(file).metrics
+    const custom = includeCustom ? metrics.byHost[entry.alias] ?? metrics.custom : []
+    const key = JSON.stringify(custom)
+    const cached = entry.sample
+    if (cached?.key === key && (cached.pending || (!refresh && Date.now() - cached.at < 5000))) {
+      return cached.pending || cached.data
+    }
+    const sample = entry.sample = { key }
+    try {
+      sample.pending = entry.engine.metrics(signal, custom)
+      sample.data = await sample.pending
+      sample.at = Date.now()
+      return sample.data
+    } finally { sample.pending = null }
+  }
+
+  function buildOverview(preferredAgentId, manageRow) {
     let config = { hosts: [], revision: '', text: '' }
     const cfgPath = activeConfigFile()
     try { config = readConfig(cfgPath) } catch {}
     const policy = readPolicy(file)
+    const lastUsed = new Map(recent)
+    for (const item of Object.values(policy.sessionBindings)) {
+      lastUsed.set(item.alias, Math.max(lastUsed.get(item.alias) || 0, item.updatedAt))
+    }
     const hostSessions = new Map()
     const allSessions = []
     for (const [agentId, row] of sessions.entries()) {
@@ -357,7 +417,8 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
       try { title = (row.session && ctx.get?.('sessionTitle')?.get?.(row.session)?.title) || '' } catch {}
       const summary = {
         agentId,
-        sessionId: typeof row.session === 'string' ? row.session : '',
+        sessionId: sessionIdOf(row.session),
+        ...describe(row.entry, config.revision),
         title,
         alias,
         status,
@@ -383,7 +444,7 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
       const hasConnectedSession = boundSessions.some(s => s.status === 'connected')
       const hasConnecting = boundSessions.some(s => s.status === 'connecting') ||
         [...management.values()].some(r => r.login?.alias === alias)
-      const isLive = hasConnectedSession || pHost?.status === 'connected'
+      const isLive = hasConnectedSession || pHost?.status === 'connected' || active(manageRow) === alias
       const hasError = !isLive && (pHost?.status === 'error' || boundSessions.some(s => s.status === 'error'))
       const poolState = hasConnecting ? 'connecting'
         : hasConnectedSession ? 'active'
@@ -394,8 +455,12 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
         boundSessions.filter(s => s.isolated).reduce((sum, s) => sum + (s.activeChannels || 0), 0)
       const lastError = pHost?.lastError || boundSessions.find(s => s.lastError)?.lastError || ''
       const hostPolicy = getHostPolicy(policy, alias)
+      const target = findEntry(alias, preferredAgentId, manageRow, config.revision)
       return {
         alias,
+        ...describe(target, config.revision),
+        pinned: hostPolicy.pinned,
+        lastUsed: lastUsed.get(alias) || 0,
         fields: h.fields,
         editable: h.editable,
         missing: !!h.missing,
@@ -406,6 +471,10 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
         standby: !!pooled?.refs.has(standbyRow),
         activeChannels,
         lastError,
+        lastSample: target?.sample?.data ? {
+          cpu: target.sample.data.cpu, memory: target.sample.data.memory,
+          latency: target.sample.data.latency, at: target.sample.at,
+        } : null,
         autoConnect: hostPolicy.autoConnect,
         connectionMode: hostPolicy.connectionMode,
         effectiveConnectionMode: resolveConnectionMode(policy, alias),
@@ -455,7 +524,9 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
     const canAct = canAuthorize(scope)
     const policy = readPolicy(file)
     const lines = []
-    if (alias && canAct) {
+    if (alias && sessions.get(scope.id).entry.revision !== currentRevision()) {
+      lines.push(`SSH configuration changed for ${alias}. Remote operations are paused. Ask the user to verify the target and reconnect. Do not fall back to local commands.`)
+    } else if (alias && canAct) {
       const hp = getHostPolicy(policy, alias)
       const gate = mode === 'danger-full-access'
         ? 'Use ssh_exec for remote work.'
@@ -532,11 +603,13 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
     let row = map.get(id)
     if (row && sessionRef) row.session = sessionRef
     if (kind !== 'status' && kind !== 'overview') touch(map, id, row)
+    const overview = () => buildOverview(map === sessions ? id : data.agentId, map === management ? row : undefined)
     const status = () => {
       const restore = map === sessions ? sessionRestoreInfo(row, sessionIdOf(sessionRef || row?.session)) : null
       const cfgPath = activeConfigFile()
       const customCfg = !file && path.resolve(cfgPath) !== path.resolve(defaultConfigPath) ? path.resolve(cfgPath) : ''
       return {
+        ...(row?.entry ? { ...describe(row.entry, currentRevision()), defaultCwd: getHostPolicy(readPolicy(file), row.entry.alias).defaultCwd } : {}),
         ...(row?.entry?.engine?.status() ?? {host:'', hosts:[]}),
         vault: trackedVault.available,
         ...(customCfg ? { configPath: customCfg } : {}),
@@ -551,6 +624,10 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
       }
     }
     switch (kind) {
+      case 'switcher': {
+        const { hosts, revision } = overview()
+        return { revision, hosts: hosts.map(({ sessions, ...host }) => host) }
+      }
       case 'config': {
         const cfgPath = activeConfigFile()
         return {
@@ -581,7 +658,7 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
             canPickDir: canPickDir(),
           }
         } catch {}
-        return { overview: buildOverview(), config }
+        return { overview: overview(), config }
       }
       case 'pickConfigDir': {
         if (map !== management) throw Error('Unknown SSH action')
@@ -606,29 +683,30 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
       }
       case 'overview': {
         if (map !== management) throw Error('Unknown SSH action')
-        return buildOverview()
+        return overview()
       }
       case 'globalPolicy': {
         if (map !== management) throw Error('Unknown SSH action')
         saveGlobalPolicy({ connectionMode: data.connectionMode, standbyIdleMin: data.standbyIdleMin }, file)
         refreshAllStandbyTimers()
-        return buildOverview()
+        return overview()
       }
       case 'policy': {
         if (map !== management) throw Error('Unknown SSH action')
         saveHostPolicy({
           alias: data.alias,
+          pinned: data.pinned,
           autoConnect: data.autoConnect,
           connectionMode: data.connectionMode,
           note: data.note,
           defaultCwd: data.defaultCwd,
         }, file)
-        return buildOverview()
+        return overview()
       }
       case 'metricsConfig': {
         if (map !== management) throw Error('Unknown SSH action')
-        saveMetricsConfig({ custom: data.custom }, file)
-        return buildOverview()
+        saveMetricsConfig({ alias: data.alias, custom: data.custom, inherit: data.inherit === true }, file)
+        return overview()
       }
       case 'disconnectSession': {
         if (map !== management) throw Error('Unknown SSH action')
@@ -638,70 +716,45 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
           forgetSessionHost(sessionIdOf(target.session))
           await release(sessions, data.agentId)
         }
-        return buildOverview()
+        return overview()
       }
       case 'disconnectHost': {
         if (map !== management) throw Error('Unknown SSH action')
         if (typeof data.alias !== 'string' || !data.alias || data.alias.length > 255) throw Error('Invalid SSH alias')
         await disconnectHostAll(data.alias)
-        return buildOverview()
+        return overview()
       }
-      case 'listDir': {
-        if (map !== management) throw Error('Unknown SSH action')
-        const targetAlias = data.alias || active(row)
-        if (!targetAlias) throw Error('请先连接这台主机')
-        const liveEngine = findLiveEngine(targetAlias, data.agentId, row)
-        if (!liveEngine) throw Error('请先连接这台主机')
-        const fallbackPath = data.path || getHostPolicy(readPolicy(file), targetAlias).defaultCwd || '.'
-        return liveEngine.listDir(fallbackPath, signal)
-      }
-      case 'downloadFile': {
-        if (map !== management) throw Error('Unknown SSH action')
-        const targetAlias = data.alias || active(row)
-        if (!targetAlias) throw Error('请先连接这台主机')
-        const liveEngine = findLiveEngine(targetAlias, data.agentId, row)
-        if (!liveEngine) throw Error('请先连接这台主机')
-        return liveEngine.downloadBytes(data.path, signal)
-      }
-      case 'uploadFile': {
-        if (map !== management) throw Error('Unknown SSH action')
-        const targetAlias = data.alias || active(row)
-        if (!targetAlias) throw Error('请先连接这台主机')
-        const liveEngine = findLiveEngine(targetAlias, data.agentId, row)
-        if (!liveEngine) throw Error('请先连接这台主机')
-        return liveEngine.uploadBytes(data.dir, data.name, data.base64, data.overwrite === true, signal)
-      }
-      case 'readFile': {
-        if (map !== management) throw Error('Unknown SSH action')
-        const targetAlias = data.alias || active(row)
-        if (!targetAlias) throw Error('请先连接这台主机')
-        const liveEngine = findLiveEngine(targetAlias, data.agentId, row)
-        if (!liveEngine) throw Error('请先连接这台主机')
-        return liveEngine.readTextFile(data.path, signal)
-      }
-      case 'mkdir': {
-        if (map !== management) throw Error('Unknown SSH action')
-        const targetAlias = data.alias || active(row)
-        if (!targetAlias) throw Error('请先连接这台主机')
-        const liveEngine = findLiveEngine(targetAlias, data.agentId, row)
-        if (!liveEngine) throw Error('请先连接这台主机')
-        return liveEngine.mkdir(data.dir, data.name, signal)
-      }
-      case 'renameFile': {
-        if (map !== management) throw Error('Unknown SSH action')
-        const targetAlias = data.alias || active(row)
-        if (!targetAlias) throw Error('请先连接这台主机')
-        const liveEngine = findLiveEngine(targetAlias, data.agentId, row)
-        if (!liveEngine) throw Error('请先连接这台主机')
-        return liveEngine.renamePath(data.path, data.newName, signal)
-      }
+      case 'listDir':
+      case 'downloadFile':
+      case 'uploadFile':
+      case 'readFile':
+      case 'mkdir':
+      case 'renameFile':
       case 'removeFile': {
         if (map !== management) throw Error('Unknown SSH action')
-        const targetAlias = data.alias || active(row)
-        if (!targetAlias) throw Error('请先连接这台主机')
-        const liveEngine = findLiveEngine(targetAlias, data.agentId, row)
-        if (!liveEngine) throw Error('请先连接这台主机')
-        return liveEngine.removePath(data.path, data.kind, signal)
+        const session = data.sessionOnly ? sessions.get(data.agentId) : null
+        if (data.sessionOnly && !active(session)) throw Error('SSH 会话已切换，请刷新后重试')
+        const entry = requireEntry(data, session || row, data.sessionOnly === true)
+        const { engine, alias, connectionId } = entry
+        if (kind === 'listDir') {
+          const dir = data.path || getHostPolicy(readPolicy(file), alias).defaultCwd || '.'
+          return { ...await engine.listDir(dir, signal, data.offset), connectionId }
+        }
+        if (!data.connectionId) throw Error('请先刷新远程目录')
+        switch (kind) {
+          case 'downloadFile': return engine.downloadBytes(data.path, signal)
+          case 'uploadFile':
+            try { return await engine.uploadBytes(data.dir, data.name, data.base64, data.overwrite === true, signal) }
+            catch (err) {
+              if (err?.code === 'EEXIST' && !data.overwrite) return { exists: true }
+              throw err
+            }
+          case 'readFile': return engine.readTextFile(data.path, signal)
+          case 'mkdir': return engine.mkdir(data.dir, data.name, signal)
+          case 'renameFile': return engine.renamePath(data.path, data.newName, signal)
+          case 'removeFile': return engine.removePath(data.path, data.kind, signal)
+        }
+        break
       }
       case 'credential': {
         if (typeof data.alias !== 'string' || !data.alias || data.alias.length > 255) throw Error('Invalid SSH alias')
@@ -745,7 +798,7 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
           if (pooled) {
             if (map === management && standby === true) pooled.refs.add(standbyRow)
             row.dismissedRestore = false
-            await bind(row, pooled)
+            bind(row, pooled)
             if (map === sessions) rememberSessionHost(sessionIdOf(sessionRef || row.session), alias)
             return status()
           }
@@ -756,7 +809,7 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
         const attempt = login(engine, alias, trackedVault, undefined, {
           password, save: save === true,
           sshConfigPath: cfgPath,
-          unchanged() { try { return readConfig(cfgPath).revision === config.revision } catch { return false } },
+          unchanged() { return currentRevision() === config.revision },
           finish(success) {
             if (row.login !== attempt) return
             row.login = undefined
@@ -771,11 +824,13 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
           },
         })
         row.login = Object.assign(attempt, { engine, isolated: isIsolated })
-        return attempt.start(signal)
+        const result = await attempt.start(signal)
+        return result.challenge ? result : { ...result, ...status() }
       }
       case 'answer': {
-        if (!row?.login) throw Error('SSH 验证已过期，请重新连接')
-        return row.login.answer(data, signal)
+        if (!row?.login?.answer) throw Error('SSH 验证已过期，请重新连接')
+        const result = await row.login.answer(data, signal)
+        return result.challenge ? result : { ...result, ...status() }
       }
       case 'cancel':
         if (row?.login && (!data.alias || row.login.alias === data.alias)) await cancel(row)
@@ -791,17 +846,8 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
         return status()
       }
       case 'metrics': {
-        const custom = readPolicy(file).metrics.custom
-        if (map === management) {
-          const targetAlias = data.alias || active(row)
-          if (!targetAlias) throw Error('请先连接这台主机')
-          const liveEngine = findLiveEngine(targetAlias, data.agentId, row)
-          if (!liveEngine) throw Error('请先连接这台主机')
-          return liveEngine.metrics(signal, custom)
-        }
-        const current = active(row)
-        if (!current || (data.alias && data.alias !== current)) throw Error('请先连接这台主机')
-        return row.entry.engine.metrics(signal, custom)
+        if (map === sessions && !active(row)) throw Error('请先连接这台主机')
+        return sampleMetrics(requireEntry(data, row, map === sessions), signal, true, data.refresh)
       }
       default: throw Error('Unknown SSH action')
     }
@@ -840,7 +886,7 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
     }
   }
 
-  async function silentConnectForAgent(agent, alias, signal) {
+  async function silentConnectForAgent(agent, alias, signal, callId) {
     const cfgPath = activeConfigFile()
     const config = readConfig(cfgPath)
     const policy = readPolicy(file)
@@ -855,20 +901,32 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
       row.agentId = agent.id
       if (agent?.session) row.session = agent.session
     }
-    if (row.login) throw Error('An interactive SSH login is already in progress for this session.')
+    if (row.login) throw Error('An SSH login is already in progress for this session.')
     const isIsolated = resolveConnectionMode(policy, alias) === 'isolated'
-    if (!isIsolated) {
-      const pooled = reusableEntry(alias, config.revision)
-      if (pooled) {
-        row.dismissedRestore = false
-        await bind(row, pooled)
-        rememberSessionHost(sessionIdOf(agent), alias)
-        return { status: 'ok', text: `Connected to ${alias} (reused active SSH connection).` }
+    const controller = new AbortController()
+    signal = signal ? AbortSignal.any([controller.signal, signal]) : controller.signal
+    const attempt = row.login = { alias, isolated: isIsolated, cancel: () => controller.abort() }
+    const validate = () => {
+      signal.throwIfAborted()
+      const latest = readPolicy(file)
+      if (sessions.get(agent.id) !== row || row.login !== attempt || !canAuthorize(agent) ||
+          !getHostPolicy(latest, alias).autoConnect || currentRevision() !== config.revision ||
+          resolveConnectionMode(latest, alias) !== resolveConnectionMode(policy, alias)) {
+        throw Error('SSH target or permission changed.')
       }
     }
-    const engine = make()
-    let triedVault = false
+    let engine, triedVault = false
     try {
+      await ensureApproval('ssh_connect', { host: alias }, alias, { agent, signal, callId })
+      validate()
+      const pooled = !isIsolated && reusableEntry(alias, config.revision)
+      if (pooled) {
+        row.dismissedRestore = false
+        bind(row, pooled)
+        rememberSessionHost(sessionIdOf(agent), alias)
+        return { status: 'ok', text: 'Connected to ' + alias + ' (reused active SSH connection).' }
+      }
+      engine = attempt.engine = make()
       await engine.connect(alias, signal, {
         sshConfigPath: cfgPath,
         promptAuth: async req => {
@@ -887,12 +945,12 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
           return undefined
         },
       })
-      signal?.throwIfAborted()
+      validate()
       const entry = isIsolated
         ? createIsolatedEntry(alias, engine, config.revision)
         : promotePoolEntry(alias, engine, config.revision)
       row.dismissedRestore = false
-      await bind(row, entry)
+      bind(row, entry)
       rememberSessionHost(sessionIdOf(agent), alias)
       return { status: 'ok', text: isIsolated ? `Connected to ${alias} (dedicated isolated SSH connection).` : `Connected to ${alias}.` }
     } catch (err) {
@@ -901,6 +959,8 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
         ? ` Ask the user to connect to "${alias}" once manually in the SSH switcher to verify the host key or save credentials.`
         : ''
       throw Error(`${err?.message || 'SSH connection failed.'}${hint}`)
+    } finally {
+      if (row.login === attempt) row.login = undefined
     }
   }
 
@@ -922,12 +982,7 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
         if (name === 'ssh_connect') {
           if (!agent?.id || !canAuthorize(agent)) throw Error('SSH requires permission to connect.')
           if (typeof args?.host !== 'string' || !args.host) throw Error('Invalid SSH host')
-          const cfg = readConfig(activeConfigFile()), pol = readPolicy(file)
-          if (!cfg.hosts.some(h => h.alias === args.host) || !getHostPolicy(pol, args.host).autoConnect) {
-            throw Error(`SSH host "${args.host}" is not enabled for autonomous agent connection.`)
-          }
-          await ensureApproval(name, args, args.host, { agent, signal, callId })
-          return silentConnectForAgent(agent, args.host, signal)
+          return silentConnectForAgent(agent, args.host, signal, callId)
         }
         const row = sessions.get(agent?.id)
         const alias = selected(agent)
@@ -949,19 +1004,27 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
             return { text: JSON.stringify(diag), data: diag, status: 'ok' }
           }
           if (args?.host && args.host !== alias) throw Error('SSH target changed. Check current session target.')
-          const state = await action(agent, args?.metrics ? 'metrics' : 'status', {alias}, signal)
-          return { text: JSON.stringify(state), data: state, status: 'ok' }
+          const state = args?.metrics
+            ? await sampleMetrics(requireEntry({alias}, row, true), signal, false, false)
+            : await action(agent, 'status', {alias}, signal)
+          // Connection handles and configuration files belong to owner UI controls.
+          const { connectionId, connectedConfigPath, configPath, ...snapshot } = state
+          return { text: JSON.stringify(snapshot), data: snapshot, status: 'ok' }
         }
         if (!row || !alias || !mode) throw Error('SSH requires an authorized connection and full access.')
         if (!readOnlyTool && mode !== 'danger-full-access' && !hasApproval()) throw Error('SSH requires an authorized connection and full access.')
         if (name !== 'ssh_output' && args?.host !== alias) throw Error('SSH target changed. Check current session target.')
         if (args.timeout !== undefined && (!Number.isInteger(args.timeout) || args.timeout < 1 || args.timeout > 600)) throw Error('Invalid SSH timeout')
         const engine = row.entry?.engine
-        if (!readOnlyTool) await ensureApproval(name, args, alias, { agent, signal, callId })
+        if (!readOnlyTool) {
+          requireEntry({alias}, row, true)
+          await ensureApproval(name, args, alias, { agent, signal, callId })
+        }
         const cwd = sftp ? await ctx.workingDirectory.ensure(agent, signal) : undefined
         if (selected(agent) !== alias || sessions.get(agent.id)?.entry?.engine !== engine || (!readOnlyTool && !canAuthorize(agent))) {
           throw Error('SSH target or permission changed.')
         }
+        if (!readOnlyTool) requireEntry({alias}, row, true)
         let execArgs = args
         if (name === 'ssh_exec' && !args.cwd) {
           const defaultCwd = getHostPolicy(readPolicy(file), alias).defaultCwd

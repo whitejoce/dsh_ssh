@@ -34,6 +34,21 @@ window.__ModuleLoader__.load({
     const fields = ['Host', 'HostName', 'Port', 'User', 'IdentityFile', 'ProxyJump'];
     const hints = ['dev', 'dev.example.org', '22', 'ubuntu', '~/.ssh/id_ed25519', 'bastion'];
     const messages = {
+      staleConfig: ['SSH 配置已变化，请核对地址并重新连接。', 'SSH configuration changed. Check the address and reconnect.'],
+      activeTarget: ['实际连接', 'Live target'], configuredTarget: ['当前配置', 'Configured target'],
+      fileActions: ['文件操作', 'File actions'], searchFiles: ['筛选当前页', 'Filter this page'],
+      previousPage: ['上一页', 'Previous'], nextPage: ['下一页', 'Next'],
+      currentDir: ['默认目录', 'Default directory'],
+      uploadProgress: ['正在上传', 'Uploading'], staleData: ['数据已过期', 'Stale data'],
+      pin: ['置顶主机', 'Pin host'], unpin: ['取消置顶', 'Unpin host'],
+      recentHosts: ['最近使用', 'Recent'], pinnedHosts: ['已置顶', 'Pinned'], moreHosts: ['其他主机', 'Other hosts'],
+      tableView: ['列表', 'Table'], graphView: ['拓扑', 'Topology'], connectionTab: ['连接', 'Connection'],
+      metricScope: ['仅此主机', 'This host'], metricGlobal: ['全局默认', 'Global defaults'],
+      metricWarning: ['采样时会自动执行这些命令，请仅填写可信的只读命令。', 'These commands run automatically during sampling. Enter only trusted read-only commands.'],
+      metricInherit: ['恢复使用全局指标', 'Use global metrics'],
+      metricInheritHint: ['移除此主机的自定义配置并恢复使用全局监控命令？', 'Remove this host override and resume the global monitoring commands?'],
+      metricOverride: ['此主机已覆盖全局默认值', 'This host overrides global defaults'],
+      linkTarget: ['预览将跟随符号链接', 'Preview follows the symbolic link'],
       title: ['SSH 主机', 'SSH hosts'], close: ['关闭', 'Close'], add: ['新建主机', 'New host'], search: ['搜索别名、地址或用户', 'Find host or user'],
       reload: ['重新加载', 'Reload'], empty: ['未找到主机', 'No matching hosts'], config: ['配置', 'Config'], source: ['主文件原文', 'Main file'], metrics: ['机器状态', 'System'],
       connect: ['连接并授权', 'Connect & authorize'], disconnect: ['断开', 'Disconnect'], select: ['设为目标', 'Select target'], current: ['当前目标', 'Current target'],
@@ -450,7 +465,17 @@ body[data-ds-dark-theme] .sshDesk .sk{background:linear-gradient(90deg,rgba(255,
 .sshDesk .overview-left{display:flex;align-items:center;gap:8px;justify-self:start}
 .sshDesk .overview-center{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-self:center}
 .sshDesk .overview-right{display:flex;align-items:center;gap:10px;justify-self:end}
-.sshDesk .overview-search{width:256px!important}
+.sshDesk .overview-search{width:clamp(130px,18cqw,240px)!important}
+.sshDesk .host-table-wrap{min-height:0;flex:1;overflow:auto;padding:0 18px 20px}
+.sshDesk .host-table{width:100%;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums}
+.sshDesk .host-table :is(td,th){padding:10px 12px;border-bottom:1px solid var(--edge);white-space:nowrap}
+.sshDesk .host-table th{position:sticky;top:0;background:var(--sidebar-bg);font-size:12px;color:var(--sub);font-weight:500}
+.sshDesk .host-table tbody tr:hover{background:var(--hover)}
+.sshDesk .host-table button{display:grid;gap:3px;text-align:left;color:inherit;font:inherit;border:0;background:none;padding:0;cursor:pointer}
+.sshDesk .host-table button:hover{color:var(--accent)}
+.sshDesk .host-table small{max-width:32ch;overflow:hidden;text-overflow:ellipsis}
+@container(max-width:1160px){.sshDesk .overview-bar{display:flex;flex-wrap:wrap;justify-content:space-between}.sshDesk .overview-left,.sshDesk .overview-right{flex-wrap:wrap}}
+@container(max-width:560px){.sshDesk .tabby-row1{grid-template-columns:1fr}.sshDesk .host-table-wrap{padding:0 6px}.sshDesk .host-table :is(td,th):nth-child(n+5){display:none}.sshDesk .host-table :is(td,th){padding:8px 5px}.sshDesk .host-table small{max-width:18ch}}
 .sshDesk .filter-chip{height:24px;padding:0 9px;border-radius:999px;border:0.5px solid var(--edge);background:transparent;color:var(--sub);font:inherit;font-size:11.5px;cursor:pointer;transition:background 80ms ease,color 80ms ease,border-color 80ms ease}
 .sshDesk .filter-chip:hover{color:var(--dsw-alias-label-primary);background:var(--hover)}
 .sshDesk .filter-chip.on{border-color:color-mix(in srgb,var(--ok) 50%,var(--edge));background:color-mix(in srgb,var(--ok) 12%,transparent);color:var(--ok-text);font-weight:500}
@@ -504,7 +529,15 @@ body[data-ds-dark-theme] .sshDesk .topo-node.offline{opacity:.68}
 .sshDesk .legend-line.standby{border-top-color:var(--sub)}
 .sshDesk .legend-line.offline{border-top-style:dashed;border-top-color:var(--sub);opacity:.6}
 .sshDesk .sftp-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.sshDesk .sftp-path{flex:1 1 260px}
+.sshDesk .sftp-path{flex:1 1 100px;min-width:0}
+.sshDesk .sftp-drop{container:remote-files / inline-size}
+.sshDesk .sftp-drop button.sftp-name,.sshDesk .file-more{color:inherit;cursor:pointer;border:none;background:transparent;padding:4px 0;text-align:start}
+.sshDesk .file-more{width:28px;text-align:center;font-size:10px;color:var(--sub);border-radius:6px}
+.sshDesk .file-more:hover{background:var(--hover);color:var(--accent)}
+.sshDesk .sftp-drop button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.sshDesk .sftp-drop .card-body{padding:10px 12px;gap:8px}
+.sshDesk .sftp-drop .sftp-row{flex:none}
+.sshDesk .sftp-drop .sftp-preview{min-width:0}
 .sshDesk .sftp-drop{transition:border-color 120ms ease,background 120ms ease}
 .sshDesk .sftp-drop.over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--dsw-alias-bg-layer-1))}
 .sshDesk .sftp-list{display:flex;flex-direction:column;max-height:420px;overflow:auto;transition:opacity 120ms ease}
@@ -513,7 +546,8 @@ body[data-ds-dark-theme] .sshDesk .topo-node.offline{opacity:.68}
 .sshDesk .sftp-row:last-child{border-bottom:0}
 .sshDesk .sftp-row.dir,.sshDesk .sftp-row.file-clickable{cursor:pointer}
 .sshDesk .sftp-row.dir:hover,.sshDesk .sftp-row.file-clickable:hover{background:var(--hover)}
-.sshDesk .sftp-row-acts{display:inline-flex;align-items:center;gap:2px;flex:none}
+@container remote-files (max-width:540px){.sshDesk .sftp-drop .sftp-row{grid-template-columns:16px minmax(0,1fr) 60px 28px;gap:6px;padding:5px 9px}.sshDesk .sftp-drop .file-date{display:none}.sshDesk .sftp-drop .card-head{padding:8px 10px;gap:4px}}
+@container remote-files (max-width:270px){.sshDesk .sftp-drop .sftp-row{grid-template-columns:16px minmax(0,1fr) 28px}.sshDesk .sftp-drop .sftp-meta{display:none}}
 .sshDesk .sftp-preview{margin:10px 12px 12px;border:0.5px solid var(--dsw-alias-border-l2,var(--edge));border-radius:var(--dsw-radius-md,8px);overflow:hidden;background:var(--surface-sub)}
 .sshDesk .sftp-preview-head{display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:0.5px solid var(--edge);font-size:12px}
 .sshDesk .sftp-preview-path{font-family:var(--mono);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
@@ -605,7 +639,7 @@ body[data-ds-dark-theme] .dss-tri-bar{background:var(--dsw-alias-border-l2,rgba(
 .dss-flat-extras{display:flex;flex-direction:column;gap:4px;max-height:168px;overflow-y:auto}
 .dss-panel-sub{font-family:var(--ds-font-family-code,"Cascadia Mono","JetBrains Mono",Consolas,monospace);font-size:11px;color:var(--dsw-alias-label-tertiary,var(--dsw-alias-label-secondary));overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
 .dss-flat-actions{display:flex;align-items:center;gap:4px;padding-top:2px}
-.dss-flat-actions button{flex:1}
+.dss-flat-actions button{flex:1 1 auto;font-size:12px}
 .dss-pop{position:fixed;z-index:40;width:288px;max-width:calc(100vw - 24px);font:inherit;font-size:12px;line-height:1.45;color:var(--dsw-alias-label-primary)}
 .dss-pop *{box-sizing:border-box;min-width:0}
 .dss-pop-card{padding:10px 12px;display:flex;flex-direction:column;gap:8px;border:0;box-shadow:var(--dsw-elevation-panel,0 6px 22px rgba(15,23,42,.12));--dsw-elevation-stroke-color:var(--dsw-alias-border-l2)}
@@ -651,7 +685,20 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
 .sshRightPane .rp-metric-box{padding:7px 8px;border-radius:8px;background:var(--surface-sub);border:0.5px solid var(--edge);display:flex;flex-direction:column;gap:4px}
 .sshRightPane .rp-metric-top{display:flex;align-items:baseline;justify-content:space-between;font-size:11px;color:var(--sub)}
 .sshRightPane .rp-metric-top b{font-size:13px;color:var(--dsw-alias-label-primary);font-variant-numeric:tabular-nums}
-.sshRightPane .sftp-row{grid-template-columns:18px minmax(0,1fr) 62px auto;padding:6px 8px;gap:6px;font-size:12px}
+.sshRightPane .sftp-row{font-size:12px}
+.sshRightPane .rp-tab{display:flex;flex-direction:column;gap:12px;flex:1;min-width:0}
+.sshRightPane .rp-tab>.desk-card{flex:none;overflow-wrap:anywhere}
+.sshRightPane .rp-tab>.sftp-drop{display:flex;flex-direction:column;min-height:300px;flex:1 0 auto}
+.sshRightPane .sftp-drop .sftp-list{flex:1;max-height:none;min-height:100px}
+.sshRightPane .sftp-preview-body{max-height:240px}
+.dss-group{font-size:11px;font-weight:500;padding:7px 9px 4px;color:var(--ds-muted)}
+.dss-host-text{display:grid;flex:1;min-width:0;gap:1px}
+.dss-host-text small,.dss-host-main small{font-size:11px;color:var(--ds-muted)}
+.dss-pair .dss-arrow[aria-pressed=true]{opacity:1;color:var(--dsw-alias-state-warn-label,#b7791f)}
+.dss-target{font:11.5px/1.55 var(--ds-font-family-code,monospace);color:var(--dsw-alias-label-secondary)}
+.dss-target div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dss-flat-actions,.dss-panel-card.is-collapsed .dss-pop-head{flex-wrap:wrap}
+.dss-panel-card.is-collapsed .dss-pop-mini{order:2;width:100%;justify-content:flex-start}
 .dss-modal-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;width:100%}
 `;
 
@@ -808,6 +855,13 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
       inject: ['slots', 'locale', 'connection', 'layout'],
       apply(ctx) {
         const ns = 'sshDesk';
+        const space = h('span', { className: 'grow' });
+        const tabIds = (prefix, items) => items.map(item => ({
+          ...item, id: prefix + '-tab-' + item.value, panelId: prefix + '-panel-' + item.value,
+        }));
+        const tabPanel = (prefix, value) => ({
+          role: 'tabpanel', id: prefix + '-panel-' + value, 'aria-labelledby': prefix + '-tab-' + value,
+        });
         const dictionary = i => Object.fromEntries(Object.entries(messages).map(([k, v]) => [k, v[i]]));
         Object.assign(messages, {
           swLocal: ['本地', 'Local'], swManage: ['管理 SSH 主机', 'Manage SSH hosts'], swAuth: ['配置登录密码', 'Login credentials'],
@@ -818,6 +872,11 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
         });
         const switchOps = snapshot(new Map());
         const metricCache = new Map();
+        function cacheMetric(map, key, value) {
+          map.delete(key);
+          map.set(key, value);
+          if (map.size > 128) map.delete(map.keys().next().value);
+        }
         let remoteDesktopFilesApi = null, remoteSessionApi = null, uiWorkspaceApi = null, sidebarRightApi = null, webTerminalsApi = null;
         if (typeof ctx.inject === 'function') {
           ctx.inject(['remote', 'remote.desktopFiles'], sub => {
@@ -852,6 +911,13 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
           if (typeof rs?.openWorkspacePath === 'function') return rs.openWorkspacePath(request);
           return null;
         }
+        function sshCommand(alias, configPath) {
+          // Use a literal path in the two common DSH shells (PowerShell and POSIX sh).
+          if (!/^[\p{L}\p{N}_][\p{L}\p{N}_.-]*$/u.test(alias)) return '';
+          const windows = /^[A-Za-z]:[\\/]|^\\\\/.test(configPath || '');
+          const arg = configPath ? "'" + configPath.replaceAll("'", windows ? "''" : "'\"'\"'") + "'" : '';
+          return 'ssh ' + (arg ? '-F ' + arg + ' ' : '') + alias;
+        }
         function canOpenSshTerminal(sessionId) {
           const sr = getSidebarRight();
           return !!(sessionId && typeof sr?.openTabIn === 'function' && typeof sr?.tabsIn === 'function' && typeof getWebTerminals()?.view === 'function');
@@ -862,14 +928,13 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
           if (!sessionId || !alias || typeof sr?.openTabIn !== 'function' || typeof sr?.tabsIn !== 'function' || typeof wt?.view !== 'function') {
             return false;
           }
+          if (!sshCommand(alias, configPath)) return false;
           const before = new Set(sr.tabsIn(sessionId).map(tab => tab.id));
           sr.openTabIn(sessionId, 'terminal');
           const opened = sr.tabsIn(sessionId).find(tab => tab.kind === 'terminal' && !before.has(tab.id));
           if (!opened) return false;
           const view = wt.view(sessionId, opened.id, opened.contentId);
-          const safeAlias = /^[A-Za-z0-9_.-]+$/.test(alias) ? alias : `"${alias.replace(/"/g, '\\"')}"`;
-          const cfgFlag = configPath ? `-F "${configPath.replace(/"/g, '\\"')}" ` : '';
-          const cmd = `ssh ${cfgFlag}${safeAlias}\r`;
+          const cmd = sshCommand(alias, configPath) + '\r';
           let sent = false;
           let unsub = null;
           const trySend = () => {
@@ -909,6 +974,8 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
           const live = state?.status === 'connected', pending = !!op?.busy;
           const all = [...(hosts || [])];
           if (current && !all.some(x => x.alias === current)) all.unshift({ alias: current, fields: {}, missing: true });
+          all.sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || (b.lastUsed || 0) - (a.lastUsed || 0));
+          const groupFor = item => item.pinned ? 'pinnedHosts' : item.lastUsed ? 'recentHosts' : 'moreHosts';
           const matches = all.filter(x => [x.alias, x.fields?.HostName, x.fields?.User, x.note].some(v => String(v || '').toLowerCase().includes(query.trim().toLowerCase())));
           const item = all.find(x => x.alias === preview), selected = !!item && preview === current, connected = selected && live;
 
@@ -919,7 +986,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
           const divider = () => h('div', { className: 'dss-split' });
           const dotFor = (alias, compact = false) => {
             const hostStatus = alias === current ? (state?.lastError && !live ? 'error' : state?.status) : undefined;
-            const kind = dotState(hostStatus, op, alias);
+            const kind = dotState(hostStatus || (all.find(x => x.alias === alias)?.connected ? 'connected' : undefined), op, alias);
             return h(StateDot, { state: kind, size: kind === 'ongoing' ? (compact ? 11 : 12) : (compact ? 7 : 8) });
           };
 
@@ -991,7 +1058,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             if (!opened) return;
             let valid = true;
             load(null); fail('');
-            rpc(id, 'config').then(cfg => { if (valid) load(cfg.hosts); }, () => { if (valid) fail(t('unavailable')); });
+            rpc(id, 'switcher').then(cfg => { if (valid) load(cfg.hosts.map(x => ({ ...x, revision: cfg.revision }))); }, () => { if (valid) fail(t('unavailable')); });
             return () => { valid = false; };
           }, [opened, revision, id]);
 
@@ -1003,11 +1070,11 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             return () => { valid = false; };
           }, [opened, preview]);
 
-          useEffect(() => { sampleSeq.current++; sample(null); }, [id, current, live]);
+          useEffect(() => { sampleSeq.current++; sample(null); }, [id, current, live, status?.connectionId]);
 
           const refresh = useCallback(async (targetAlias, forceFetch = false) => {
             if (!targetAlias || pending) return;
-            const cacheKey = `${id}:${targetAlias}`;
+            const cacheKey = `${id}:${targetAlias}:${status?.connectionId}`;
             const cached = metricCache.get(cacheKey);
             if (!forceFetch && cached && Date.now() - cached.at < 5000) {
               sample({ alias: targetAlias, data: cached.data, time: cached.time });
@@ -1016,14 +1083,14 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             const seq = ++sampleSeq.current;
             sample(prev => prev?.alias === targetAlias ? { ...prev, busy: true } : { alias: targetAlias, busy: true });
             try {
-              const data = await rpc(id, 'metrics', { alias: targetAlias });
+              const data = await rpc(id, 'metrics', { alias: targetAlias, connectionId: status?.connectionId, refresh: forceFetch });
               const time = new Date().toLocaleTimeString();
-              metricCache.set(cacheKey, { data, time, at: Date.now() });
+              cacheMetric(metricCache, cacheKey, { data, time, at: Date.now() });
               if (seq === sampleSeq.current) sample({ alias: targetAlias, data, time });
             } catch (err) {
               if (seq === sampleSeq.current) sample({ alias: targetAlias, error: err?.message || t('error') });
             }
-          }, [id, pending, t]);
+          }, [id, pending, t, status?.connectionId]);
 
           // Auto-sample lean metrics for the already-connected host when opening its detail card.
           useEffect(() => {
@@ -1099,8 +1166,9 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
               if (!valid()) return;
               publish(id, latest);
               const old = latest.host, prior = latest.hosts.find(x => x.alias === old);
-              if (!force && old === alias && (!alias || prior?.status === 'connected')) return finish();
-              if (!alias && !old) return finish();
+              if (latest.configChanged && old === alias) force = true;
+              if (!force && !latest.switching && old === alias && (!alias || prior?.status === 'connected')) return finish();
+              if (!alias && !old && !latest.switching) return finish();
               if (prior?.activeChannels > 0) {
                 const confirmed = await askConfirm({
                   title: t('interruptTitle'),
@@ -1109,7 +1177,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                 });
                 if (!confirmed || !valid()) return finish();
               }
-              await step(alias ? 'connect' : 'disconnect', { alias: alias || old, ...(force ? { force: true } : {}) });
+              await step(alias ? 'connect' : 'disconnect', { alias: alias || old, revision: opened ? all.find(x => x.alias === alias)?.revision : undefined, ...(force ? { force: true } : {}) });
             } catch (err) { finish(err?.message || t('error'), true); }
           }
 
@@ -1147,7 +1215,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
 
           function hostRow(x) {
             const alias = x.alias, active = alias === current, authenticating = pending && op.alias === alias;
-            const title = alias + ' · ' + t(authenticating ? (op.waiting ? 'waiting' : 'connecting') : active && live ? 'connected' : 'disconnected');
+            const title = alias + ' · ' + t(authenticating ? (op.waiting ? 'waiting' : 'connecting') : active && live ? 'connected' : x.connected ? 'stateStandby' : 'disconnected');
             return h('div', {
               key: alias, 'data-alias': alias,
               className: 'dss-pair' + (preview === alias ? ' picked' : '') + (authenticating ? ' auth-active' : ''),
@@ -1161,7 +1229,12 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             },
             rowBtn([
               h('span', { key: 'dot', className: 'dss-lead' }, dotFor(alias)),
-              h('span', { key: 'name', className: 'dss-cut' }, alias),
+              h('span', { key: 'name', className: 'dss-host-text' },
+                h('span', { className: 'dss-cut' }, alias),
+                x.note && h('small', { className: 'dss-cut' }, x.note)),
+              x.connected && !active && h('small', { key: 'online' }, t(x.poolState === 'standby' ? 'stateStandby' : 'connected')),
+              x.autoConnect && h('small', { key: 'auto', title: t('autoConnectDesc') }, t('autoTag')),
+              x.configChanged && h('span', { key: 'warn', title: t('staleConfig') }, '⚠'),
               active && h('span', { key: 'chk', className: 'dss-check' }, h(IconCheckOutlineRegular, { size: 14 })),
             ], () => change(alias), {
               className: 'dss-row dss-host-main',
@@ -1169,6 +1242,14 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
               'aria-pressed': active,
               'aria-label': title,
             }),
+            !x.missing && h('button', {
+              type: 'button', className: 'dss-arrow', title: t(x.pinned ? 'unpin' : 'pin'),
+              'aria-label': t(x.pinned ? 'unpin' : 'pin') + ' ' + alias, 'aria-pressed': !!x.pinned,
+              onClick: async () => {
+                try { await rpc(null, 'policy', { alias, pinned: !x.pinned }); reload(n => n + 1); }
+                catch (err) { fail(err.message); }
+              },
+            }, x.pinned ? '★' : '☆'),
             h('button', {
               type: 'button', className: 'dss-arrow',
               'aria-label': t('swMore') + ' ' + alias, 'aria-expanded': preview === alias,
@@ -1191,7 +1272,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             const s = stats?.alias === preview ? stats : null, data = s?.data;
             const message = op?.failed === preview ? op.message : selected && !live ? state?.lastError : '';
             const side = layout.side, authenticating = pending && op.alias === preview;
-            const statusText = t(authenticating ? (op.waiting ? 'waiting' : 'connecting') : connected ? 'connected' : 'disconnected');
+            const statusText = t(authenticating ? (op.waiting ? 'waiting' : 'connecting') : connected ? 'current' : item.connected ? item.poolState === 'standby' ? 'stateStandby' : 'connected' : 'disconnected');
             const tone = connected ? 'success' : authenticating ? 'warning' : message ? 'danger' : 'neutral';
             return h(MenuSurface, {
               ref: detail, compact: true,
@@ -1203,6 +1284,8 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             info(
               line(h('strong', { className: 'dss-cut', title: preview }, preview),
                 h(Tag, { tone }, h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: 5 } }, dotFor(preview, true), statusText))),
+              item.configChanged && h('div', { className: 'dss-error' }, t('staleConfig')),
+              item.configChanged && h('bdi', { className: 'dss-addr' }, t('activeTarget') + ' · ' + endpointText(item)),
               !item.missing && h('bdi', { className: 'dss-addr', title: address }, address),
               !item.missing && h('div', null, vault?.alias !== preview ? '…' : t(vault.error || !vault.available ? 'swUnavailable' : vault.saved ? 'swSaved' : 'swNone')),
               message && h('div', { className: 'dss-error' }, message)),
@@ -1262,7 +1345,9 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                   disabled: pending, 'aria-pressed': status != null && !current, onPointerEnter: () => peek(''),
                 })),
               h('div', { className: 'dss-body', onScroll: () => { if (preview) alignDetail(preview); } },
-                matches.map(hostRow),
+                matches.map((item, i) => h(Fragment, { key: item.alias },
+                  (i === 0 || groupFor(item) !== groupFor(matches[i-1])) && h('div', { className: 'dss-group' }, t(groupFor(item))),
+                  hostRow(item))),
                 loadError ? rowBtn([h('span', { key: 'i', className: 'dss-lead' }, h(IconRefreshOutlineRegular, { size: 14 })), loadError], () => reload(n => n + 1), { className: 'dss-row dss-error', title: t('reload') })
                   : !hosts ? info(t('busy')) : !matches.length && info(t('empty'))),
               h('div', { className: 'dss-foot' },
@@ -1310,7 +1395,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
         ctx.effect(() => () => lifetime.abort());
         function uuid() {
           if (crypto.randomUUID) return crypto.randomUUID();
-          return '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
+          return '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, c => (Number(c) ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> Number(c) / 4).toString(16));
         }
         const lookupScope = uuid();
         async function rpc(agentId, action, payload = {}, scope = lookupScope) {
@@ -1449,6 +1534,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
           const stageRef = useRef(null), hubRef = useRef(null);
           const sessRefs = useRef(new Map()), hostRefs = useRef(new Map());
           const [edges, setEdges] = useState([]), [hoverKey, setHoverKey] = useState(null);
+          const [layout, setLayout] = useState('graph');
           const [onlyOnline, setOnlyOnline] = useState(false);
 
           const hosts = (overview?.hosts || []).filter(x =>
@@ -1518,7 +1604,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             ro.observe(stageRef.current);
             window.addEventListener('resize', recompute);
             return () => { ro.disconnect(); window.removeEventListener('resize', recompute); };
-          }, [recompute]);
+          }, [recompute, layout]);
 
           const poolDot = poolState => poolState === 'standby'
             ? h('span', { className: 'dot-standby', 'aria-hidden': true })
@@ -1527,6 +1613,8 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
           return h('div', { className: 'overview-wrap' },
             h('div', { className: 'overview-bar' },
               h('div', { className: 'overview-left' },
+                h(SegmentedTabs, { size: 'sm', label: t('title'), value: layout, onChange: setLayout,
+                  items: tabIds('sshOverview', [{ value: 'graph', label: t('graphView') }, { value: 'table', label: t('tableView') }]) }),
                 h(Input, {
                   type: 'search', value: filter, placeholder: t('search'), 'aria-label': t('search'),
                   className: 'overview-search', icon: h(IconSearchOutlineRegular, { size: 14 }),
@@ -1571,7 +1659,26 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                 }, t('onlyOnline')),
                 h('span', { className: 'overview-stat' },
                   `${connectedCount}/${overview?.hosts?.length || 0} ${t('connected')} · ${sessions.length} ${t('sessionBadge')}`))),
-            h('div', { className: 'topo-scroll' },
+            layout === 'table' ? h('div', { className: 'host-table-wrap', ...tabPanel('sshOverview', layout) },
+              h('table', { className: 'host-table' },
+                h('thead', null, h('tr', null, ['title', 'connectionTab', 'sessionBadge', 'connModeLabel', 'cpu', 'memory', 'latency'].map(key =>
+                  h('th', { key, scope: 'col' }, t(key))))),
+                h('tbody', null, hosts.map(host => {
+                  const stateKey = { active: 'stateActive', connecting: 'connecting', standby: 'stateStandby', error: 'error' }[host.poolState] || 'stateOffline';
+                  const sample = Date.now() - host.lastSample?.at < 90000 ? host.lastSample : null;
+                  const detail = endpointText(host) || host.fields?.HostName || host.note;
+                  return h('tr', { key: host.alias },
+                    h('td', null, h('button', { type: 'button', onClick: () => onOpenHost(host.alias) },
+                      h('strong', null, (host.pinned ? '★ ' : '') + host.alias), detail && h('small', null, detail))),
+                    h('td', null, poolDot(host.poolState), ' ', t(stateKey),
+                      host.configChanged && h('span', { title: t('staleConfig') }, ' ⚠')),
+                    h('td', null, host.sessions.length),
+                    h('td', null, t(host.effectiveConnectionMode === 'isolated' ? 'modeIsolated' : 'modeShared')),
+                    h('td', null, sample?.cpu || '—'),
+                    h('td', null, sample?.memory?.match(/[0-9.]+%/)?.[0] || '—'),
+                    h('td', null, sample?.latency || '—'));
+                }))), !hosts.length && h('div', { className: 'empty-card' }, t('empty')))
+              : h('div', { className: 'topo-scroll', ...tabPanel('sshOverview', layout) },
               h('div', { className: 'topo-stage', ref: stageRef },
                 h('svg', { className: 'topo-svg', 'aria-hidden': true },
                   edges.map(edge => {
@@ -1652,7 +1759,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                     h('div', { className: 'grow cut' },
                       h('div', { className: 'row', style: { gap: 6 } },
                         h('strong', { className: 'cut', style: { fontSize: 13 } }, host.alias),
-                        stateTag,
+                        stateTag, host.configChanged && h('span', { title: t('staleConfig') }, '⚠'),
                         host.effectiveConnectionMode === 'isolated' && h(Tag, { tone: 'info' }, t('isolatedTag')),
                         host.autoConnect && h(Tag, { tone: 'outline' }, t('autoTag'))),
                       h('span', { className: 'topo-node-sub cut' }, host.note ? `${sub} · ${host.note}` : sub)),
@@ -1670,7 +1777,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                         onClick: e => { e.stopPropagation(); onConnectHost(host.alias); },
                       }));
                   })))),
-            h('div', { className: 'topo-legend' },
+            layout === 'graph' && h('div', { className: 'topo-legend' },
               h('span', { className: 'legend-item' }, h('span', { className: 'legend-line active' }), t('stateActive')),
               h('span', { className: 'legend-item' }, h('span', { className: 'legend-line isolated' }), t('legendIsolated')),
               h('span', { className: 'legend-item' }, h('span', { className: 'legend-line standby' }), t('stateStandby')),
@@ -1679,10 +1786,220 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
               h('span', null, `${overview?.hosts?.length || 0} ${t('hostCount')}`)));
         }
 
+        function endpointText(entry) {
+          const { username, hostname, port } = entry?.endpoint || {};
+          return [username, hostname].filter(Boolean).join('@') + (port ? ':' + port : '');
+        }
+
+        function FileBrowser({ entry, agentId, scope, t, compact = false }) {
+          const { alias, connectionId } = entry;
+          const [dir, setDir] = useState({ path: '', input: '', entries: [], offset: 0 });
+          const [sftpPreview, setPreview] = useState(null);
+          const [busy, setBusy] = useState('list'), [error, setError] = useState(''), [notice, setNotice] = useState('');
+          const [menu, setMenu] = useState(null), [filter, setFilter] = useState('');
+          const [over, setOver] = useState(false);
+          const fileInput = useRef(null), ticket = useRef(0);
+          const [confirm, dialog] = useConfirm(t);
+          const destination = [alias, endpointText(entry)].filter(Boolean).join(' · ');
+          const pathOf = name => (dir.path === '/' ? '' : dir.path) + '/' + name;
+          const call = (action, args) => rpc(null, action, { alias, connectionId, agentId, sessionOnly: compact, ...args }, scope);
+
+          // Each instance belongs to one connection. Invalidate late results and queued uploads on unmount.
+          async function run(kind, fn) {
+            const id = ++ticket.current;
+            const valid = () => ticket.current === id;
+            setBusy(kind); setError(''); setNotice(''); setMenu(null);
+            try { await fn(valid); }
+            catch (err) { if (valid()) setError(err?.message || String(err)); }
+            finally { if (valid()) setBusy(''); }
+          }
+          async function list(valid, path, offset = 0) {
+            const data = await call('listDir', { path, offset });
+            if (!valid() || data.connectionId !== connectionId) return;
+            if (!data.entries.length && offset) return list(valid, path, 0);
+            setDir({ ...data, input: data.path });
+            setPreview(null); setFilter('');
+          }
+          const navigate = (path, offset) => run('list', valid => list(valid, path, offset));
+          useEffect(() => {
+            void navigate(entry.defaultCwd || '.');
+            return () => { ticket.current++; };
+          }, [connectionId]);
+
+          function downloadRemote(item) {
+            return run('download', async valid => {
+              const res = await call('downloadFile', { path: pathOf(item.name) });
+              if (!valid()) return;
+              const raw = atob(res.base64);
+              const bytes = new Uint8Array(raw.length);
+              for (let i = 0; i < bytes.length; i++) bytes[i] = raw.charCodeAt(i);
+              const url = URL.createObjectURL(new Blob([bytes]));
+              const a = document.createElement('a');
+              a.href = url; a.download = res.name || item.name;
+              document.body.appendChild(a); a.click(); a.remove();
+              setTimeout(() => URL.revokeObjectURL(url), 5000);
+              setNotice(t('downloadedOk') + ' · ' + item.name);
+            });
+          }
+          function openItem(item) {
+            const path = pathOf(item.name);
+            if (item.kind === 'dir') return navigate(path);
+            return run('read', async valid => {
+              const res = await call('readFile', { path });
+              if (!valid()) return;
+              const lines = res.text.split(/\r?\n/).map((text, idx) => ({ number: idx + 1, text }));
+              setPreview({ ...res, item, lines });
+            });
+          }
+          function upload(files) {
+            if (!files.length || busy || !dir.path) return;
+            const large = files.find(file => file.size > 8 * 1024 * 1024);
+            if (large) { setError(large.name + ' · ' + t('fileTooLarge')); return; }
+            return run('upload', async valid => {
+              let done = 0;
+              for (const [index, file] of files.entries()) {
+                if (!valid()) return;
+                setNotice(t('uploadProgress') + ' · ' + file.name + ' (' + (index + 1) + '/' + files.length + ')');
+                const bytes = new Uint8Array(await file.arrayBuffer());
+                if (!valid()) return;
+                let bin = '';
+                for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+                const args = { dir: dir.path, name: file.name, base64: btoa(bin) };
+                const result = await call('uploadFile', args);
+                if (!valid()) return;
+                if (result.exists) {
+                  const ok = await confirm({ title: t('overwriteTitle'),
+                    description: [destination, pathOf(file.name), t('overwriteConfirm')].join('\n'),
+                    confirmLabel: t('confirmAction') });
+                  if (!valid()) return;
+                  if (!ok) continue;
+                  await call('uploadFile', { ...args, overwrite: true });
+                }
+                done++;
+              }
+              if (!valid()) return;
+              await list(valid, dir.path, dir.offset);
+              if (valid()) setNotice(t('uploadedOk') + ' · ' + done + '/' + files.length);
+            });
+          }
+          function modify(action, item) {
+            return run(action, async valid => {
+              const path = item && pathOf(item.name);
+              if (action === 'removeFile') {
+                const ok = await confirm({ title: t('deleteItem'), description: [destination, path, t('deleteItemConfirm')].join('\n'),
+                  confirmLabel: t('deleteItem') });
+                if (!valid() || !ok) return;
+                await call(action, { path, kind: item.kind });
+              } else {
+                const name = window.prompt([destination, path || dir.path, t(item ? 'renamePrompt' : 'folderNamePrompt')].join('\n'), item?.name || '')?.trim();
+                if (!name || name === item?.name || !valid()) return;
+                await call(action, item ? { path, newName: name } : { dir: dir.path, name });
+              }
+              if (!valid()) return;
+              await list(valid, dir.path, dir.offset);
+              if (valid()) setNotice(t(action === 'mkdir' ? 'folderCreated' : action === 'renameFile' ? 'renamedOk' : 'deletedOk'));
+            });
+          }
+          function formatBytes(n) {
+            if (!Number.isFinite(n) || n < 0) return '—';
+            if (n < 1024) return `${n} B`;
+            if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+            return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+          }
+
+
+          function row(item) {
+            const isDir = item.kind === 'dir', link = item.kind === 'link';
+            const actions = [
+              { id: 'copy', label: t('copyPath') },
+              ...(!isDir ? [{ id: 'download', label: t('downloadFile') }] : []),
+              { id: 'renameFile', label: t('renameItem') },
+              { id: 'removeFile', label: t('deleteItem') },
+            ];
+            return h('div', { className: 'sftp-row file-clickable', key: item.name,
+              onContextMenu: e => { e.preventDefault(); if (!busy) setMenu(item.name); } },
+              fileGlyph(item, 16),
+              h('button', { className: 'sftp-name', type: 'button', disabled: !!busy,
+                title: pathOf(item.name) + (link ? ' · ' + t('linkTarget') : ''), onClick: () => openItem(item) },
+                item.name + (isDir ? '/' : link ? ' @' : '')),
+              h('span', { className: 'sftp-meta' }, isDir ? '—' : formatBytes(item.size)),
+              h('span', { className: 'sftp-meta file-date' }, item.mtime ? new Date(item.mtime).toLocaleString([], { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''),
+              h(Menu, { portal: true, compact: true, open: menu === item.name, items: actions,
+                onClose: () => setMenu(null),
+                onSelect: action => {
+                  setMenu(null);
+                  if (action === 'copy') return run('copy', async valid => {
+                    await navigator.clipboard.writeText(pathOf(item.name));
+                    if (valid()) setNotice(t('pathCopied'));
+                  });
+                  if (action === 'download') return downloadRemote(item);
+                  return modify(action, item);
+                },
+                anchor: h('button', { type: 'button', className: 'file-more', disabled: !!busy,
+                  'aria-label': t('fileActions') + ' ' + item.name, 'aria-haspopup': 'menu',
+                  'aria-expanded': menu === item.name, onClick: () => setMenu(menu === item.name ? null : item.name) }, '•••'),
+              }));
+          }
+          const rows = dir.entries.filter(x => x.name.toLowerCase().includes(filter.toLowerCase()));
+          const button = (label, fn, disabled, icon) => h(Button, { size: 'sm', variant: 'ghost', onClick: fn,
+            disabled: !!busy || disabled, title: label, 'aria-label': label,
+            ...(icon ? { icon: h(icon, { size: 14 }), className: 'icon-only' } : {}) }, icon ? null : label);
+          return h('div', { className: 'desk-card sftp-drop' + (over ? ' over' : ''),
+            onDragOver: e => { e.preventDefault(); if (!busy) setOver(true); },
+            onDragLeave: () => setOver(false),
+            onDrop: e => { e.preventDefault(); setOver(false); void upload(Array.from(e.dataTransfer.files)); } },
+            dialog,
+            h('div', { className: 'card-head' },
+              h('strong', { className: 'cut' }, t('filesTab')), h(Tag, { tone: 'neutral' }, String(dir.total || 0)), space,
+              h('input', { type: 'file', multiple: true, hidden: true, ref: fileInput,
+                onChange: e => { const files = Array.from(e.target.files); e.target.value = ''; void upload(files); } }),
+              button(t('newFolder'), () => modify('mkdir'), !dir.path, compact && IconPlusOutlineRegular),
+              button(t('uploadFile'), () => fileInput.current?.click(), !dir.path, compact && IconUploadOutlineRegular),
+              button(t('reload'), () => navigate(dir.path || entry.defaultCwd || '.', dir.offset), false, IconRefreshOutlineRegular)),
+            h('div', { className: 'card-body' },
+              h('div', { className: 'sftp-bar' },
+                button(t('parentDir'), () => navigate(dir.parent), !dir.parent, IconChevronLeftOutlineRegular),
+                h(Input, { className: 'sftp-path', value: dir.input, 'aria-label': t('currentDir'), disabled: !!busy,
+                  onChange: e => setDir({ ...dir, input: e.target.value }),
+                  onKeyDown: e => { if (e.key === 'Enter') { e.preventDefault(); void navigate(dir.input || '.'); } } })),
+              h(Input, { type: 'search', value: filter, placeholder: t('searchFiles'), 'aria-label': t('searchFiles'),
+                onChange: e => setFilter(e.target.value), icon: h(IconSearchOutlineRegular, { size: 13 }) }),
+              error ? h('div', { className: 'banner is-err', role: 'alert' }, error)
+                : h('small', { role: 'status' }, notice || (busy ? t('busy') : t('dropUploadHint')))),
+            h('div', { className: 'sftp-list' + (busy ? ' is-loading' : '') }, rows.length ? rows.map(row)
+              : !error && h('div', { className: 'empty-card' }, t(busy ? 'busy' : filter ? 'empty' : 'emptyDir'))),
+            (dir.offset > 0 || dir.truncated) && h('div', { className: 'card-foot' },
+              button(t('previousPage'), () => navigate(dir.path, Math.max(0, dir.offset - 500)), !dir.offset),
+              (dir.offset + 1) + '–' + (dir.offset + dir.entries.length),
+              button(t('nextPage'), () => navigate(dir.path, dir.offset + dir.entries.length), !dir.truncated)),
+            sftpPreview && h('div', { className: 'sftp-preview' },
+              h('div', { className: 'sftp-preview-head' },
+                fileGlyph(sftpPreview.item, 15),
+                h('span', { className: 'sftp-preview-path', title: sftpPreview.path }, sftpPreview.path),
+                sftpPreview.truncated && h(Tag, { tone: 'warn' }, t('previewTruncated')),
+                h(Button, {
+                  variant: 'ghost', size: 'sm', className: 'icon-only',
+                  title: t('downloadFile'), 'aria-label': t('downloadFile'),
+                  icon: h(IconDownloadOutlineRegular, { size: 13 }),
+                  disabled: !!busy, onClick: () => void downloadRemote(sftpPreview.item),
+                }),
+                h(Button, {
+                  variant: 'ghost', size: 'sm', className: 'icon-only',
+                  title: t('close'), 'aria-label': t('close'),
+                  icon: h(IconCloseOutlineRegular, { size: 13 }),
+                  onClick: () => setPreview(null),
+                })),
+              h('div', { className: 'sftp-preview-body' },
+                ReadBlock
+                  ? h(ReadBlock, { label: sftpPreview.name, lines: sftpPreview.lines, maxLines: 200 })
+                  : h('pre', { style: { margin: 0, fontSize: 12, fontFamily: 'var(--mono)', whiteSpace: 'pre-wrap' } },
+                      sftpPreview.lines.map(l => l.text).join('\n')))));
+        }
+
         function Desk({ t }) {
           const [scope] = useState(uuid), [route] = useState(() => destination);
           const sourceAgentId = route?.agentId;
-          const manage = useCallback((action, payload) => rpc(null, action, payload, scope), [scope]);
+          const manage = useCallback((action, payload) => rpc(null, action, { agentId: sourceAgentId, ...payload }, scope), [scope, sourceAgentId]);
           const [view, setView] = useState(() => route?.page === 'source' ? 'source' : route?.alias !== undefined ? 'list' : 'overview');
           const [sourceTarget, setSourceTarget] = useState(null), [copiedSource, setCopiedSource] = useState(false);
           const [configPathDraft, setConfigPathDraft] = useState('');
@@ -1691,29 +2008,33 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
           const sourceLineRef = useRef(null);
           const [overview, setOverview] = useState(null), [changed, setChanged] = useState(0);
           const pending = useRef(0), credCardRef = useRef(null), autoSampleKey = useRef(''), railSampleKey = useRef(''), aliasRef = useRef('');
-          const [railBusy, setRailBusy] = useState(false);
           const [config, setConfig] = useState(null), [filter, setFilter] = useState('');
           const [alias, setAlias] = useState(''), [draft, setDraft] = useState({}), [preview, setPreview] = useState(null);
           const [page, setPage] = useState('config'), [focusAuth, setFocusAuth] = useState(false), [sample, setSample] = useState(null);
           const [busy, setBusy] = useState(''), [failure, setFailure] = useState(''), [notice, setNotice] = useState('');
           const [connectSec, setConnectSec] = useState(0);
-          const [showCustomJson, setShowCustomJson] = useState(false), [jsonDraft, setJsonDraft] = useState('[]');
+          const [showCustomJson, setShowCustomJson] = useState(false), [jsonDraft, setJsonDraft] = useState(null);
+          const [globalMetrics, setGlobalMetrics] = useState(false);
+          const overrides = overview?.metricsConfig?.byHost;
+          const override = overrides && Object.hasOwn(overrides, alias) ? overrides[alias] : undefined;
+          const metricsList = (!globalMetrics && override) || overview?.metricsConfig?.custom || [];
+          const jsonSaved = JSON.stringify(metricsList, null, 2);
+          const jsonDirty = jsonDraft !== null && jsonDraft !== jsonSaved;
           const [policyDraft, setPolicyDraft] = useState({ connectionMode: 'inherit', note: '', defaultCwd: '' });
           const [authMethod, setAuthMethod] = useState('auto'), [connModeType, setConnModeType] = useState('direct');
           const [credSaved, setCredSaved] = useState(null);
           const [copiedCmd, setCopiedCmd] = useState(false);
-          const [sftpState, setSftpState] = useState({ path: '', input: '', parent: '', entries: [], truncated: false, loadedFor: '' });
-          const [sftpPreview, setSftpPreview] = useState(null);
-          const [sftpBusy, setSftpBusy] = useState(''), [sftpError, setSftpError] = useState(''), [sftpNotice, setSftpNotice] = useState('');
           const [metricsBusy, setMetricsBusy] = useState(false), [metricsError, setMetricsError] = useState('');
-          const sftpReqRef = useRef(0), metricsReqRef = useRef(0);
-          const [dragOver, setDragOver] = useState(false);
-          const fileInputRef = useRef(null);
+          const metricsReqRef = useRef(0);
           const [askConfirm, confirmDialog] = useConfirm(t);
 
           const hosts = overview?.hosts || (config?.hosts || []).map(x => ({ ...x, poolState: 'offline', connected: false, autoConnect: false, connectionMode: 'inherit', effectiveConnectionMode: 'shared', note: '', defaultCwd: '', sessions: [] }));
           const entry = hosts.find(x => x.alias === alias);
           const connected = !!entry?.connected;
+          useEffect(() => {
+            metricsReqRef.current++; setMetricsBusy(false); setSample(null); setMetricsError('');
+            autoSampleKey.current = ''; railSampleKey.current = '';
+          }, [entry?.connectionId, entry?.configChanged]);
           const [challenge, setChallenge] = useState(null);
           const attempt = useRef(null);
           const dirty = Object.keys(draft).some(k => draft[k].trim() !== String(k === 'Host' ? alias : entry?.fields?.[k] ?? '').trim());
@@ -1723,7 +2044,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             policyDraft.defaultCwd.trim() !== (entry.defaultCwd || '')
           );
           const editable = !!config && !config.unavailable && (!alias || entry?.editable === true);
-          const match = hosts.filter(x => [x.alias, x.fields?.HostName, x.fields?.User, x.note].some(v => String(v || '').toLowerCase().includes(filter.trim().toLowerCase())));
+          const match = [...hosts].sort((a,b) => Number(!!b.pinned) - Number(!!a.pinned)).filter(x => [x.alias, x.fields?.HostName, x.fields?.User, x.note].some(v => String(v || '').toLowerCase().includes(filter.trim().toLowerCase())));
 
           useEffect(() => {
             if (!entry) {
@@ -1737,9 +2058,12 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
               note: entry.note || '',
               defaultCwd: entry.defaultCwd || '',
             });
+          }, [alias, entry?.connectionMode, entry?.note, entry?.defaultCwd]);
+          useEffect(() => {
+            if (!entry) return;
             setConnModeType(entry.fields?.ProxyJump ? 'jump' : 'direct');
             setAuthMethod(focusAuth ? 'password' : entry.fields?.IdentityFile ? 'key' : 'auto');
-          }, [alias, entry?.connectionMode, entry?.note, entry?.defaultCwd, entry?.fields?.ProxyJump, entry?.fields?.IdentityFile, focusAuth]);
+          }, [alias, entry?.fields?.ProxyJump, entry?.fields?.IdentityFile, focusAuth]);
 
           useEffect(() => {
             if (!alias || !overview?.vault || entry?.missing) { setCredSaved(null); return; }
@@ -1754,15 +2078,20 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
           }, [alias, changed, overview?.vault, entry?.missing]);
 
           function choose(name, targetPage = 'config') {
-            sftpReqRef.current++; metricsReqRef.current++;
+            metricsReqRef.current++;
+            setGlobalMetrics(false); setJsonDraft(null); setShowCustomJson(false);
             setAlias(name); setDraft({}); setPreview(null); setSample(null); autoSampleKey.current = ''; railSampleKey.current = '';
-            setSftpState({ path: '', input: '', parent: '', entries: [], truncated: false, loadedFor: '' });
-            setSftpPreview(null);
-            setSftpBusy(''); setSftpError(''); setSftpNotice(''); setMetricsBusy(false); setMetricsError('');
+            setMetricsBusy(false); setMetricsError('');
             setPage(targetPage); setFocusAuth(false); setFailure(''); setNotice('');
           }
-          async function guardDiscard(fn) {
-            if (!dirty || await askConfirm({ title: t('discardTitle'), description: t('discard'), confirmLabel: t('confirmAction') })) fn();
+          async function guardDiscard(fn, keepConfig = false) {
+            if ((!keepConfig && dirty) || policyDirty || jsonDirty) {
+              if (!await askConfirm({ title: t('discardTitle'), description: t('discard'), confirmLabel: t('confirmAction') })) return;
+              if (!keepConfig) { setDraft({}); setPreview(null); }
+              setJsonDraft(null);
+              setPolicyDraft({ connectionMode: entry?.connectionMode || 'inherit', note: entry?.note || '', defaultCwd: entry?.defaultCwd || '' });
+            }
+            fn();
           }
           function close() { void guardDiscard(() => ctx.layout.selectPanel(null)); }
           async function run(action, fn) {
@@ -1790,10 +2119,10 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
               });
               return () => {
                 setOverview(ov); setConfig(cfg);
-                setJsonDraft(JSON.stringify(ov.metricsConfig?.custom || [], null, 2));
+                setJsonDraft(null);
                 const next = config ? alias : route?.alias ?? alias;
                 const picked = route?.alias === '' && !config ? '' : ov.hosts.some(x => x.alias === next) ? next : ov.hosts.find(x => x.connected)?.alias || ov.hosts[0]?.alias || '';
-                choose(picked, (!config && route?.page === 'metrics') ? 'metrics' : 'config');
+                choose(picked, (!config && ['metrics', 'files'].includes(route?.page)) ? route.page : 'config');
                 if (!config && route?.alias && route.page === 'auth') setFocusAuth(true);
                 if (cfg.unavailable) setFailure(t('unavailable'));
               };
@@ -1835,7 +2164,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             if (autoSampleKey.current === key) return;
             autoSampleKey.current = key;
             stats();
-          }, [view, page, alias, connected, busy, entry?.poolState]);
+          }, [view, page, alias, connected, busy, entry?.poolState, entry?.connectionId, entry?.configChanged]);
 
           useEffect(() => {
             if (!notice) return;
@@ -1856,15 +2185,15 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
           aliasRef.current = alias;
           function quietSample() {
             const target = alias;
-            if (!target || railBusy) return;
-            setRailBusy(true);
-            manage('metrics', { alias: target, ...(sourceAgentId ? { agentId: sourceAgentId } : {}) })
+            if (!target || entry?.configChanged) return;
+            const req = ++metricsReqRef.current;
+            setMetricsBusy(true);
+            manage('metrics', { alias: target, connectionId: entry?.connectionId, ...(sourceAgentId ? { agentId: sourceAgentId } : {}) })
               .then(data => {
-                if (aliasRef.current !== target) return;
+                if (aliasRef.current !== target || req !== metricsReqRef.current) return;
                 autoSampleKey.current = `${target}:${entry?.poolState}`;
                 setSample({ data, time: new Date().toLocaleTimeString() });
-              }, () => {})
-              .finally(() => setRailBusy(false));
+              }, () => {}).finally(() => { if (req === metricsReqRef.current) setMetricsBusy(false); });
           }
           useEffect(() => {
             if (view !== 'list' || page === 'metrics' || !alias || !connected || busy) return;
@@ -1872,26 +2201,19 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             if (railSampleKey.current === key || autoSampleKey.current === key) return;
             railSampleKey.current = key;
             quietSample();
-          }, [view, page, alias, connected, busy, entry?.poolState]);
-
-          // Auto-list directory when opening Files tab for a connected host.
-          useEffect(() => {
-            if (view !== 'list' || page !== 'files' || !alias || !connected || busy) return;
-            if (sftpState.loadedFor === alias) return;
-            void loadDir(entry?.defaultCwd || '.');
-          }, [view, page, alias, connected, busy, sftpState.loadedFor, entry?.defaultCwd]);
+          }, [view, page, alias, connected, busy, entry?.poolState, entry?.connectionId, entry?.configChanged]);
 
           function connection(action, targetAlias, password, save = false, extra = {}) {
             if (busy || attempt.current) return;
             const hostAlias = targetAlias ?? alias;
             if (action === 'connect') {
-              setAlias(hostAlias);
+              if (alias !== hostAlias) choose(hostAlias);
               setView('list');
               setBusy('connect'); setFailure(''); setNotice(''); setSample(null);
               autoSampleKey.current = ''; railSampleKey.current = '';
               const active = attempt.current = { alias: hostAlias, store: save, saving: save };
               void advance(active, 'connect', {
-                alias: hostAlias, revision: config?.revision, standby: true, ...extra,
+                alias: hostAlias, revision: overview?.revision || config?.revision, standby: true, ...extra,
                 ...(password !== undefined && { password, save }),
               });
               return;
@@ -1909,16 +2231,17 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
 
           async function confirmDisconnectHost(hostObj) {
             const sessionsCount = hostObj.sessions?.length || 0;
+            const subject = [hostObj.alias, endpointText(hostObj)].filter(Boolean).join(' · ');
             const desc = sessionsCount > 0 || hostObj.activeChannels > 0
-              ? `${hostObj.alias} · ${sessionsCount} ${t('sessionBadge')} · ${t('channels')} ${hostObj.activeChannels || 0}\n${t('disconnectHostConfirm')}`
-              : `${hostObj.alias}\n${t('disconnectHostConfirm')}`;
+              ? `${subject} · ${sessionsCount} ${t('sessionBadge')} · ${t('channels')} ${hostObj.activeChannels || 0}\n${t('disconnectHostConfirm')}`
+              : `${subject}\n${t('disconnectHostConfirm')}`;
             if (await askConfirm({ title: t('disconnectHost'), description: desc, confirmLabel: t('disconnect') })) {
               connection('disconnectHost', hostObj.alias);
             }
           }
 
           async function confirmDisconnectSession(sessObj) {
-            const desc = `${sessObj.alias}${sessObj.activeChannels ? ' · ' + t('channels') + ' ' + sessObj.activeChannels : ''}\n${t('disconnectSessionConfirm')}`;
+            const desc = `${[sessObj.alias, endpointText(sessObj)].filter(Boolean).join(' · ')}${sessObj.activeChannels ? ' · ' + t('channels') + ' ' + sessObj.activeChannels : ''}\n${t('disconnectSessionConfirm')}`;
             if (await askConfirm({ title: t('disconnect'), description: desc, confirmLabel: t('disconnect') })) {
               run('disconnectSession', async () => {
                 const ov = await manage('disconnectSession', { agentId: sessObj.agentId, alias: sessObj.alias });
@@ -2033,225 +2356,37 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
           }
           function copySshCommand() {
             if (!alias || !navigator.clipboard?.writeText) return;
-            void navigator.clipboard.writeText(`ssh ${alias}`).then(() => {
+            void navigator.clipboard.writeText(sshCommand(alias, overview?.isCustomConfig && overview.configPath)).then(() => {
               setCopiedCmd(true);
               setTimeout(() => setCopiedCmd(false), 1800);
             }).catch(() => {});
           }
-          async function loadDir(targetPath) {
-            const target = alias;
-            if (!target) return;
-            const req = ++sftpReqRef.current;
-            setSftpBusy('list'); setSftpError(''); setSftpNotice(''); setSftpPreview(null);
-            try {
-              const data = await manage('listDir', { alias: target, path: targetPath || '.', ...(sourceAgentId ? { agentId: sourceAgentId } : {}) });
-              if (sftpReqRef.current !== req || aliasRef.current !== target) return;
-              setSftpState({
-                path: data.path, input: data.path, parent: data.parent || '',
-                entries: data.entries || [], truncated: !!data.truncated, loadedFor: target,
-              });
-            } catch (err) {
-              if (sftpReqRef.current === req && aliasRef.current === target) setSftpError(err?.message || String(err));
-            } finally {
-              if (sftpReqRef.current === req) setSftpBusy('');
-            }
-          }
-          async function downloadRemote(item) {
-            const target = alias;
-            if (!target || !sftpState.path || sftpBusy) return;
-            const fullPath = sftpState.path === '/' ? `/${item.name}` : `${sftpState.path}/${item.name}`;
-            const req = ++sftpReqRef.current;
-            setSftpBusy('download'); setSftpError(''); setSftpNotice('');
-            try {
-              const res = await manage('downloadFile', { alias: target, path: fullPath, ...(sourceAgentId ? { agentId: sourceAgentId } : {}) });
-              if (sftpReqRef.current !== req || aliasRef.current !== target) return;
-              const raw = atob(res.base64);
-              const bytes = new Uint8Array(raw.length);
-              for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-              const url = URL.createObjectURL(new Blob([bytes]));
-              const a = document.createElement('a');
-              a.href = url; a.download = res.name || item.name;
-              document.body.appendChild(a); a.click(); a.remove();
-              setTimeout(() => URL.revokeObjectURL(url), 5000);
-              setSftpNotice(`${t('downloadedOk')}: ${res.name}`);
-            } catch (err) {
-              if (sftpReqRef.current === req && aliasRef.current === target) setSftpError(err?.message || String(err));
-            } finally {
-              if (sftpReqRef.current === req) setSftpBusy('');
-            }
-          }
-          async function uploadLocalFile(fileObj) {
-            const target = alias;
-            if (!fileObj || !target || sftpBusy) return;
-            if (fileObj.size > 8 * 1024 * 1024) { setSftpError(t('fileTooLarge')); return; }
-            const exists = sftpState.entries.some(e => e.name === fileObj.name);
-            let overwrite = false;
-            if (exists) {
-              overwrite = await askConfirm({
-                title: t('overwriteTitle'),
-                description: `${fileObj.name}\n${t('overwriteConfirm')}`,
-                confirmLabel: t('confirmAction'),
-              });
-              if (!overwrite) return;
-            }
-            const buf = await fileObj.arrayBuffer();
-            const bytes = new Uint8Array(buf);
-            let bin = '';
-            for (let i = 0; i < bytes.length; i += 0x8000) {
-              bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-            }
-            const base64 = btoa(bin);
-            const targetDir = sftpState.path || entry?.defaultCwd || '.';
-            const req = ++sftpReqRef.current;
-            setSftpBusy('upload'); setSftpError(''); setSftpNotice('');
-            try {
-              const up = await manage('uploadFile', {
-                alias: target, dir: targetDir, name: fileObj.name, base64, overwrite,
-                ...(sourceAgentId ? { agentId: sourceAgentId } : {}),
-              });
-              const data = await manage('listDir', { alias: target, path: targetDir, ...(sourceAgentId ? { agentId: sourceAgentId } : {}) });
-              if (sftpReqRef.current !== req || aliasRef.current !== target) return;
-              setSftpState({
-                path: data.path, input: data.path, parent: data.parent || '',
-                entries: data.entries || [], truncated: !!data.truncated, loadedFor: target,
-              });
-              setSftpNotice(`${t('uploadedOk')}: ${up.path}`);
-            } catch (err) {
-              if (sftpReqRef.current === req && aliasRef.current === target) setSftpError(err?.message || String(err));
-            } finally {
-              if (sftpReqRef.current === req) setSftpBusy('');
-            }
-          }
-          async function previewRemote(item) {
-            const target = alias;
-            if (!target || !sftpState.path || sftpBusy || item.kind === 'dir') return;
-            const fullPath = sftpState.path === '/' ? `/${item.name}` : `${sftpState.path}/${item.name}`;
-            const req = ++sftpReqRef.current;
-            setSftpBusy('preview'); setSftpError(''); setSftpNotice('');
-            try {
-              const res = await manage('readFile', { alias: target, path: fullPath, ...(sourceAgentId ? { agentId: sourceAgentId } : {}) });
-              if (sftpReqRef.current !== req || aliasRef.current !== target) return;
-              const rawLines = String(res.text || '').split(/\r?\n/);
-              if (rawLines.length > 1 && rawLines[rawLines.length - 1] === '') rawLines.pop();
-              setSftpPreview({
-                path: res.path,
-                name: res.name || item.name,
-                size: res.size,
-                truncated: !!res.truncated,
-                lines: rawLines.map((text, idx) => ({ number: idx + 1, text })),
-                item,
-              });
-            } catch (err) {
-              if (sftpReqRef.current === req && aliasRef.current === target) setSftpError(err?.message || String(err));
-            } finally {
-              if (sftpReqRef.current === req) setSftpBusy('');
-            }
-          }
-          async function createRemoteDir() {
-            const target = alias;
-            if (!target || sftpBusy) return;
-            const name = window.prompt(t('folderNamePrompt'));
-            if (!name || !name.trim()) return;
-            const targetDir = sftpState.path || entry?.defaultCwd || '.';
-            const req = ++sftpReqRef.current;
-            setSftpBusy('mkdir'); setSftpError(''); setSftpNotice('');
-            try {
-              const res = await manage('mkdir', { alias: target, dir: targetDir, name: name.trim(), ...(sourceAgentId ? { agentId: sourceAgentId } : {}) });
-              const data = await manage('listDir', { alias: target, path: targetDir, ...(sourceAgentId ? { agentId: sourceAgentId } : {}) });
-              if (sftpReqRef.current !== req || aliasRef.current !== target) return;
-              setSftpState({
-                path: data.path, input: data.path, parent: data.parent || '',
-                entries: data.entries || [], truncated: !!data.truncated, loadedFor: target,
-              });
-              setSftpNotice(`${t('folderCreated')}: ${res.path}`);
-            } catch (err) {
-              if (sftpReqRef.current === req && aliasRef.current === target) setSftpError(err?.message || String(err));
-            } finally {
-              if (sftpReqRef.current === req) setSftpBusy('');
-            }
-          }
-          async function renameRemoteItem(item) {
-            const target = alias;
-            if (!target || !sftpState.path || sftpBusy) return;
-            const newName = window.prompt(t('renamePrompt'), item.name);
-            if (!newName || !newName.trim() || newName.trim() === item.name) return;
-            const fullPath = sftpState.path === '/' ? `/${item.name}` : `${sftpState.path}/${item.name}`;
-            const req = ++sftpReqRef.current;
-            setSftpBusy('rename'); setSftpError(''); setSftpNotice('');
-            try {
-              const res = await manage('renameFile', { alias: target, path: fullPath, newName: newName.trim(), ...(sourceAgentId ? { agentId: sourceAgentId } : {}) });
-              const data = await manage('listDir', { alias: target, path: sftpState.path, ...(sourceAgentId ? { agentId: sourceAgentId } : {}) });
-              if (sftpReqRef.current !== req || aliasRef.current !== target) return;
-              setSftpState({
-                path: data.path, input: data.path, parent: data.parent || '',
-                entries: data.entries || [], truncated: !!data.truncated, loadedFor: target,
-              });
-              if (sftpPreview?.path === fullPath) setSftpPreview(null);
-              setSftpNotice(`${t('renamedOk')}: ${res.path}`);
-            } catch (err) {
-              if (sftpReqRef.current === req && aliasRef.current === target) setSftpError(err?.message || String(err));
-            } finally {
-              if (sftpReqRef.current === req) setSftpBusy('');
-            }
-          }
-          async function removeRemoteItem(item) {
-            const target = alias;
-            if (!target || !sftpState.path || sftpBusy) return;
-            const fullPath = sftpState.path === '/' ? `/${item.name}` : `${sftpState.path}/${item.name}`;
-            const ok = await askConfirm({
-              title: t('deleteItem'),
-              description: `${fullPath}\n${t('deleteItemConfirm')}`,
-              confirmLabel: t('deleteItem'),
-            });
-            if (!ok) return;
-            const req = ++sftpReqRef.current;
-            setSftpBusy('remove'); setSftpError(''); setSftpNotice('');
-            try {
-              await manage('removeFile', { alias: target, path: fullPath, kind: item.kind, ...(sourceAgentId ? { agentId: sourceAgentId } : {}) });
-              const data = await manage('listDir', { alias: target, path: sftpState.path, ...(sourceAgentId ? { agentId: sourceAgentId } : {}) });
-              if (sftpReqRef.current !== req || aliasRef.current !== target) return;
-              setSftpState({
-                path: data.path, input: data.path, parent: data.parent || '',
-                entries: data.entries || [], truncated: !!data.truncated, loadedFor: target,
-              });
-              if (sftpPreview?.path === fullPath) setSftpPreview(null);
-              setSftpNotice(`${t('deletedOk')}: ${item.name}`);
-            } catch (err) {
-              if (sftpReqRef.current === req && aliasRef.current === target) setSftpError(err?.message || String(err));
-            } finally {
-              if (sftpReqRef.current === req) setSftpBusy('');
-            }
-          }
-          function copyRemotePath(fullPath) {
-            if (!fullPath) return;
-            void navigator.clipboard.writeText(fullPath).then(() => {
-              setSftpNotice(`${t('pathCopied')}: ${fullPath}`);
-            }).catch(() => {});
-          }
-          function saveCustomMetrics() {
+          async function saveCustomMetrics(inherit = false) {
+            if (inherit && !await askConfirm({ title: t('metricInherit'), description: alias + ' · ' + t('metricInheritHint') })) return;
             let parsed;
-            try { parsed = JSON.parse(jsonDraft); }
+            try { parsed = inherit ? [] : JSON.parse(jsonDraft ?? jsonSaved); }
             catch { setFailure(t('invalidJson')); return; }
             if (!Array.isArray(parsed)) { setFailure(t('invalidJson')); return; }
             run('metricsConfig', async () => {
-              const ov = await manage('metricsConfig', { custom: parsed });
+              const ov = await manage('metricsConfig', { custom: parsed, inherit, ...(globalMetrics ? {} : { alias }) });
               return () => {
                 setOverview(ov);
-                setJsonDraft(JSON.stringify(ov.metricsConfig?.custom || [], null, 2));
+                setJsonDraft(null);
                 setNotice(t('jsonSaved'));
                 autoSampleKey.current = '';
                 railSampleKey.current = '';
                 sessionMetrics.set(new Map());
+                metricCache.clear(); setSample(null);
               };
             });
           }
           async function stats() {
             const target = alias;
-            if (!target) return;
+            if (!target || entry?.configChanged) return;
             const req = ++metricsReqRef.current;
             setMetricsBusy(true); setMetricsError('');
             try {
-              const data = await manage('metrics', { alias: target, ...(sourceAgentId ? { agentId: sourceAgentId } : {}) });
+              const data = await manage('metrics', { alias: target, refresh: true, connectionId: entry?.connectionId, ...(sourceAgentId ? { agentId: sourceAgentId } : {}) });
               if (metricsReqRef.current === req && aliasRef.current === target) {
                 setSample({ data, time: new Date().toLocaleTimeString() });
               }
@@ -2350,7 +2485,10 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             run('configPath', async () => {
               const res = await manage('setConfigPath', { path: nextPath });
               return () => {
-                if (res.overview) setOverview(res.overview);
+                if (res.overview) {
+                  setOverview(res.overview);
+                  choose(res.overview.hosts.find(host => host.alias === alias)?.alias || res.overview.hosts[0]?.alias || '');
+                }
                 if (res.config) setConfig(res.config);
                 else setConfig({ unavailable: true, hosts: [], text: '' });
                 setConfigPathDraft(res.overview?.configPath || '');
@@ -2384,7 +2522,6 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
           }
 
           const note = text => h('small', null, text);
-          const space = h('span', { className: 'grow' });
           const viewTabs = [
             { value: 'overview', label: t('viewOverview'), id: 'sshView-overview', panelId: 'sshViewPanel-overview' },
             { value: 'list', label: t('viewList'), id: 'sshView-list', panelId: 'sshViewPanel-list' },
@@ -2510,9 +2647,9 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                   editable && h('div', { className: 'row' },
                     preview !== null
                       ? h(Button, { variant: 'outline', size: 'sm', disabled: !!busy, onClick: () => setPreview(null) }, t('back'))
-                      : dirty && h(Button, { variant: 'outline', size: 'sm', disabled: !!busy, onClick: () => choose(alias) }, t('undo')),
+                      : dirty && h(Button, { variant: 'outline', size: 'sm', disabled: !!busy, onClick: () => { setDraft({}); setPreview(null); } }, t('undo')),
                     preview !== null
-                      ? h(Button, { variant: 'primary', size: 'sm', disabled: !!busy, onClick: save }, t('save'))
+                      ? h(Button, { variant: 'primary', size: 'sm', disabled: !!busy, onClick: () => void guardDiscard(save, true) }, t('save'))
                       : h(Button, { type: 'submit', form: 'sshDeskForm', variant: 'primary', size: 'sm', disabled: !!busy || !dirty }, t('preview'))))));
           }
 
@@ -2644,9 +2781,9 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                   busy === 'connect' && !challenge && h(Tag, { tone: 'warning' }, t('connecting')),
                   space,
                   connected && busy !== 'connect' && activePage !== 'metrics' && h(Button, {
-                    variant: 'ghost', size: 'sm', className: 'icon-only', disabled: !!busy || railBusy,
+                    variant: 'ghost', size: 'sm', className: 'icon-only', disabled: !!busy || metricsBusy,
                     title: t('swRefresh'), 'aria-label': t('swRefresh'),
-                    icon: railBusy ? h(StateDot, { state: 'ongoing', size: 11 }) : h(IconRefreshOutlineRegular, { size: 13 }),
+                    icon: metricsBusy ? h(StateDot, { state: 'ongoing', size: 11 }) : h(IconRefreshOutlineRegular, { size: 13 }),
                     onClick: quietSample,
                   })),
                 h('div', { className: 'rail-body' },
@@ -2671,7 +2808,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                           d.extras.map(ex => h('div', { key: ex.key, className: 'rail-extra-row', title: `${ex.label}: ${ex.value}` },
                             h('span', null, ex.label),
                             h('b', null, ex.value)))))
-                      : railBusy ? railSkeleton() : h('small', { className: 'rail-muted' }, t('help'))),
+                      : metricsBusy ? railSkeleton() : h('small', { className: 'rail-muted' }, t('help'))),
                   h('div', { className: 'rail-label' },
                     h('span', null, t('railSessions')),
                     h('span', { className: 'rail-count' }, String(hostSessions.length))),
@@ -2705,7 +2842,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
           }
 
           function renderMetricsSkeleton() {
-            const extraCount = Math.min(6, Math.max(3, overview?.metricsConfig?.custom?.length || 3));
+            const extraCount = Math.min(6, Math.max(3, metricsList.length || 3));
             return h(Fragment, null,
               h('div', { className: 'metrics-meta', 'aria-busy': true },
                 h('div', { className: 'sk sk-line', style: { width: 175 } }),
@@ -2747,7 +2884,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                   !d && connected && metricsBusy && h(Tag, { tone: 'warning' }, t('samplingMetrics')),
                   sample && h(Tag, { tone: 'neutral' }, t('updated') + ' ' + sample.time),
                   space,
-                  connected && h(Button, {
+                  connected && !entry?.configChanged && h(Button, {
                     variant: d ? 'outline' : 'primary', size: 'sm', disabled: !!busy || metricsBusy, onClick: stats,
                     icon: metricsBusy ? h(StateDot, { state: 'ongoing', size: 12 }) : h(IconRefreshOutlineRegular, { size: 14 }),
                   }, d ? t('swRefresh') : t('sample'))),
@@ -2758,6 +2895,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                       h(IconGaugeOutlineRegular, { size: 22 }),
                       h('div', null, t('offline')),
                       h(Button, { variant: 'primary', size: 'sm', disabled: !!busy || dirty, onClick: () => connection('connect', alias) }, t('connectNow')))
+                    : entry?.configChanged ? h('small', null, t('staleConfig'))
                     : !d
                       ? (metricsError && !metricsBusy
                         ? h('div', { className: 'empty-card' },
@@ -2788,161 +2926,37 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                 h('div', { className: 'card-head' },
                   h(IconSettingsOutlineRegular, { size: 14 }),
                   h('span', { className: 'card-title' }, t('customMetricsTitle')),
-                  h(Tag, { tone: 'neutral' }, String(overview?.metricsConfig?.custom?.length || 0)),
+                  h(Tag, { tone: 'neutral' }, String(metricsList.length || 0)),
                   space,
                   h(Button, { variant: 'ghost', size: 'sm', onClick: () => setShowCustomJson(v => !v) }, showCustomJson ? t('hide') : t('show'))),
                 showCustomJson && h('div', { className: 'card-body' },
+                  h(SegmentedTabs, { size: 'sm', label: t('customMetricsTitle'), value: globalMetrics ? 'global' : 'host',
+                    items: tabIds('sshMetrics', [{ value: 'host', label: t('metricScope') }, { value: 'global', label: t('metricGlobal') }]),
+                    onChange: async v => {
+                      if (busy || (jsonDirty && !await askConfirm({ title: t('discardTitle'), description: t('discard') }))) return;
+                      setGlobalMetrics(v === 'global'); setJsonDraft(null);
+                    } }),
+                  h('strong', null, globalMetrics ? t('metricGlobal') : alias + ' · ' + t(override ? 'metricOverride' : 'metricScope')),
+                  h('small', null, t('metricWarning')),
                   h('small', null, t('customMetricsHint')),
                   h('textarea', {
-                    className: 'json-area', value: jsonDraft, spellCheck: false,
+                    className: 'json-area', 'aria-labelledby': 'sshMetrics-tab-' + (globalMetrics ? 'global' : 'host'), id: 'sshMetrics-panel-' + (globalMetrics ? 'global' : 'host'), value: jsonDraft ?? jsonSaved, disabled: !!busy, spellCheck: false,
                     onChange: e => setJsonDraft(e.target.value),
                   }),
                   h('div', { className: 'row' },
                     space,
-                    h(Button, { variant: 'primary', size: 'sm', disabled: !!busy, onClick: saveCustomMetrics }, t('saveJson'))))));
-          }
-
-          function formatBytes(n) {
-            if (!Number.isFinite(n) || n < 0) return '—';
-            if (n < 1024) return `${n} B`;
-            if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-            return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+                    !globalMetrics && override && h(Button, { variant: 'ghost', size: 'sm', disabled: !!busy,
+                      onClick: () => saveCustomMetrics(true) }, t('metricInherit')),
+                    h(Button, { variant: 'primary', size: 'sm', disabled: !!busy, onClick: () => saveCustomMetrics() }, t('saveJson'))))));
           }
 
           function renderFiles() {
-            return h('div', {
-              className: 'desk-card sftp-drop' + (dragOver ? ' over' : ''),
-              onDragOver: e => { if (connected) { e.preventDefault(); setDragOver(true); } },
-              onDragLeave: () => setDragOver(false),
-              onDrop: e => {
-                e.preventDefault();
-                setDragOver(false);
-                if (!connected || busy || sftpBusy) return;
-                const fileObj = e.dataTransfer?.files?.[0];
-                if (fileObj) void uploadLocalFile(fileObj);
-              },
-            },
-            h('div', { className: 'card-head' },
-              h(IconFolderFallback, { size: 15 }),
-              h('span', { className: 'card-title' }, t('filesTab')),
-              sftpState.path && h(Tag, { tone: 'neutral' }, `${sftpState.entries.length}${sftpState.truncated ? '+' : ''}`),
-              space,
-              connected && h('input', {
-                ref: fileInputRef, type: 'file', style: { display: 'none' },
-                onChange: e => {
-                  const f = e.target.files?.[0];
-                  e.target.value = '';
-                  if (f) void uploadLocalFile(f);
-                },
-              }),
-              connected && h(Button, {
-                variant: 'outline', size: 'sm', disabled: !!busy || !!sftpBusy,
-                icon: h(IconPlusOutlineRegular, { size: 13 }),
-                onClick: () => void createRemoteDir(),
-              }, t('newFolder')),
-              connected && h(Button, {
-                variant: 'outline', size: 'sm', disabled: !!busy || !!sftpBusy,
-                icon: sftpBusy === 'upload' ? h(StateDot, { state: 'ongoing', size: 12 }) : h(IconUploadOutlineRegular, { size: 13 }),
-                onClick: () => fileInputRef.current?.click(),
-              }, t('uploadFile')),
-              connected && h(Button, {
-                variant: 'ghost', size: 'sm', className: 'icon-only', disabled: !!busy || !!sftpBusy,
-                title: t('swRefresh'), 'aria-label': t('swRefresh'),
-                icon: sftpBusy === 'list' ? h(StateDot, { state: 'ongoing', size: 12 }) : h(IconRefreshOutlineRegular, { size: 14 }),
-                onClick: () => void loadDir(sftpState.path || entry?.defaultCwd || '.'),
-              })),
-            !connected
-              ? h('div', { className: 'empty-card' },
-                h(IconFolderFallback, { size: 22 }),
-                h('div', null, t('filesOffline')),
-                h(Button, { variant: 'primary', size: 'sm', disabled: !!busy || dirty, onClick: () => connection('connect', alias) }, t('connectNow')))
-              : h(Fragment, null,
-                h('div', { className: 'card-body', style: { paddingBottom: 10 } },
-                  h('form', {
-                    className: 'sftp-bar',
-                    onSubmit: e => { e.preventDefault(); if (!sftpBusy) void loadDir(sftpState.input.trim() || '.'); },
-                  },
-                  h(Button, {
-                    variant: 'outline', size: 'sm', disabled: !!busy || !!sftpBusy || !sftpState.parent,
-                    icon: h(IconChevronLeftOutlineRegular, { size: 13 }),
-                    onClick: () => void loadDir(sftpState.parent),
-                  }, t('parentDir')),
-                  h(Input, {
-                    className: 'sftp-path', value: sftpState.input, disabled: !!busy, spellCheck: false,
-                    placeholder: entry?.defaultCwd || '~',
-                    onChange: e => setSftpState(s => ({ ...s, input: e.target.value })),
-                  })),
-                  sftpError && h('div', { className: 'banner is-err', role: 'alert' }, sftpError),
-                  !sftpError && sftpNotice && h('div', { className: 'banner is-ok', role: 'status' }, sftpNotice),
-                  h('small', null, t('dropUploadHint'))),
-                !sftpState.entries.length
-                  ? h('div', { className: 'empty-card' }, sftpBusy ? t('busy') : t('emptyDir'))
-                  : h('div', { className: 'sftp-list' + (sftpBusy === 'list' ? ' is-loading' : '') },
-                    sftpState.entries.map(item => {
-                      const isDir = item.kind === 'dir';
-                      const nextPath = sftpState.path === '/' ? `/${item.name}` : `${sftpState.path}/${item.name}`;
-                      const mtimeText = item.mtime ? new Date(item.mtime).toLocaleString([], { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
-                      return h('div', {
-                        key: item.name,
-                        className: 'sftp-row' + (isDir ? ' dir' : ' file-clickable'),
-                        onClick: () => {
-                          if (busy || sftpBusy) return;
-                          if (isDir) void loadDir(nextPath);
-                          else void previewRemote(item);
-                        },
-                      },
-                      fileGlyph(item, 16),
-                      h('span', { className: 'sftp-name', title: nextPath }, item.name + (isDir ? '/' : item.kind === 'link' ? ' @' : '')),
-                      h('span', { className: 'sftp-meta' }, isDir ? '—' : formatBytes(item.size)),
-                      h('span', { className: 'sftp-meta' }, mtimeText),
-                      h('span', { className: 'sftp-row-acts' },
-                        h(Button, {
-                          variant: 'ghost', size: 'sm', className: 'icon-only', disabled: !!busy || !!sftpBusy,
-                          title: t('copyPath'), 'aria-label': t('copyPath'),
-                          icon: h(IconCopyOutlineRegular, { size: 13 }),
-                          onClick: e => { e.stopPropagation(); copyRemotePath(nextPath); },
-                        }),
-                        h(Button, {
-                          variant: 'ghost', size: 'sm', className: 'icon-only', disabled: !!busy || !!sftpBusy,
-                          title: t('renameItem'), 'aria-label': t('renameItem'),
-                          icon: h(IconEditOutlineRegular, { size: 13 }),
-                          onClick: e => { e.stopPropagation(); void renameRemoteItem(item); },
-                        }),
-                        !isDir && h(Button, {
-                          variant: 'ghost', size: 'sm', className: 'icon-only', disabled: !!busy || !!sftpBusy,
-                          title: t('downloadFile'), 'aria-label': t('downloadFile'),
-                          icon: h(IconDownloadOutlineRegular, { size: 13 }),
-                          onClick: e => { e.stopPropagation(); void downloadRemote(item); },
-                        }),
-                        h(Button, {
-                          variant: 'ghost', size: 'sm', className: 'icon-only', disabled: !!busy || !!sftpBusy,
-                          title: t('deleteItem'), 'aria-label': t('deleteItem'),
-                          icon: h(IconTrashOutlineRegular, { size: 13 }),
-                          onClick: e => { e.stopPropagation(); void removeRemoteItem(item); },
-                        })));
-                    })),
-                sftpPreview && h('div', { className: 'sftp-preview' },
-                  h('div', { className: 'sftp-preview-head' },
-                    fileGlyph(sftpPreview.item, 15),
-                    h('span', { className: 'sftp-preview-path', title: sftpPreview.path }, sftpPreview.path),
-                    sftpPreview.truncated && h(Tag, { tone: 'warn' }, t('previewTruncated')),
-                    h(Button, {
-                      variant: 'ghost', size: 'sm', className: 'icon-only',
-                      title: t('downloadFile'), 'aria-label': t('downloadFile'),
-                      icon: h(IconDownloadOutlineRegular, { size: 13 }),
-                      onClick: () => void downloadRemote(sftpPreview.item),
-                    }),
-                    h(Button, {
-                      variant: 'ghost', size: 'sm', className: 'icon-only',
-                      title: t('close'), 'aria-label': t('close'),
-                      icon: h(IconCloseOutlineRegular, { size: 13 }),
-                      onClick: () => setSftpPreview(null),
-                    })),
-                  h('div', { className: 'sftp-preview-body' },
-                    ReadBlock
-                      ? h(ReadBlock, { label: sftpPreview.name, lines: sftpPreview.lines, maxLines: 200 })
-                      : h('pre', { style: { margin: 0, fontSize: 12, fontFamily: 'var(--mono)', whiteSpace: 'pre-wrap' } },
-                          sftpPreview.lines.map(l => l.text).join('\n'))))));
+            if (entry?.configChanged) return null;
+            if (!connected) return h('div', { className: 'empty-card' },
+              h('div', null, t('filesOffline')),
+              h(Button, { variant: 'primary', size: 'sm', disabled: !!busy || dirty,
+                onClick: () => connection('connect', alias) }, t('connectNow')));
+            return h(FileBrowser, { key: entry.connectionId, entry, t, scope, agentId: sourceAgentId });
           }
 
           function renderSourceView() {
@@ -3198,7 +3212,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                         onClick: () => { if (x.alias !== alias) void guardDiscard(() => choose(x.alias)); },
                       },
                       h('span', { className: 'lead' }, ps === 'standby' ? h('span', { className: 'dot-standby' }) : h(StateDot, { state: dotState(ps, null, ''), size: ps === 'connecting' ? 12 : 8 })),
-                      h('span', { className: 'grow cut' }, x.alias, h('span', { className: 'host-sub cut' }, sub)),
+                      h('span', { className: 'grow cut' }, (x.pinned ? '★ ' : '') + x.alias, h('span', { className: 'host-sub cut' }, sub)),
                       ps === 'active' && h(Tag, { tone: 'success' }, String(x.sessions.length)),
                       ps === 'standby' && h(Tag, { tone: 'info' }, t('stateStandby')));
                     }))),
@@ -3214,9 +3228,15 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                         entry && h('div', { className: 'hero-meta' },
                           h('span', null, endpointLabel))),
                       alias && h('div', { className: 'hero-actions' },
+                        !entry?.missing && h(Button, { variant: 'ghost', size: 'sm', disabled: !!busy,
+                          title: t(entry?.pinned ? 'unpin' : 'pin'), 'aria-label': t(entry?.pinned ? 'unpin' : 'pin'),
+                          onClick: () => run('pin', async () => {
+                            const ov = await manage('policy', { alias, pinned: !entry?.pinned });
+                            return () => setOverview(ov);
+                          }) }, entry?.pinned ? '★' : '☆'),
                         !entry?.missing && h(Button, {
                           variant: 'ghost', size: 'sm', disabled: busy === 'connect',
-                          title: `ssh ${alias}`,
+                          title: sshCommand(alias, overview?.isCustomConfig && overview.configPath),
                           icon: h(copiedCmd ? IconCheckOutlineRegular : IconCopyOutlineRegular, { size: 13 }),
                           onClick: copySshCommand,
                         }, t(copiedCmd ? 'copied' : 'copySshCmd')),
@@ -3226,6 +3246,10 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                           title: t('isolated'), icon: h(IconWifiOutlineRegular, { size: 14 }),
                           onClick: () => connection('connect', alias, undefined, false, connected ? { force: true } : {}),
                         }, connected ? t('swReconnect') : t('test')))),
+                    entry?.configChanged && h('div', { className: 'banner is-err', role: 'alert' },
+                      h('strong', null, t('staleConfig')),
+                      h('div', null, t('activeTarget') + ' · ' + (endpointText(entry) || alias)),
+                      h('div', null, t('configuredTarget') + ' · ' + endpointLabel)),
                     h('div', { className: 'desk-grid' + (showRail ? ' has-rail' : '') },
                       h('div', { className: 'desk-main' },
                         config && preview === null && tabItems.length > 0 && h('div', { className: 'tabby-tabs', role: 'tablist', 'aria-label': t('title') },
@@ -3325,12 +3349,19 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             : toolName === 'ssh_status' ? h(IconGaugeOutlineRegular, { size: 14 })
             : h(IconTerminalOutlineRegular, { size: 14 });
 
+          let statusSummary = t('toolRunning');
+          if (isResult && toolName === 'ssh_status') {
+            try {
+              const info = JSON.parse(resultText);
+              statusSummary = t(info.connected === false || !info.host || !info.hosts?.some(h => h.alias === info.host && h.status === 'connected') ? 'disconnected' : 'connected');
+            } catch { statusSummary = t(failed ? 'toolFailed' : 'toolDone'); }
+          }
           const summaryText = toolName === 'ssh_exec' ? (args.command || (running ? t('toolRunning') : ''))
             : toolName === 'ssh_upload' ? [args.localPath, args.remotePath].filter(Boolean).join(' → ')
             : toolName === 'ssh_download' ? [args.remotePath, args.localPath].filter(Boolean).join(' → ')
             : toolName === 'ssh_connect' ? (hostName || t('connecting'))
             : toolName === 'ssh_output' ? (args.outputId || '')
-            : (args.metrics ? t('metrics') : t('connected'));
+            : (args.metrics ? t('metrics') : statusSummary);
 
           const expandable = isResult || (toolName === 'ssh_exec' && !!args.command);
           const open = expanded && expandable;
@@ -3390,13 +3421,16 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
 
         function openRightOrDesk(alias, deskId) {
           const sr = getSidebarRight();
+          if (typeof sr?.openTabIn === 'function') {
+            try { sr.openTabIn(deskId, SSH_RIGHT_KIND); return; } catch {}
+          }
           if (typeof sr?.openTab === 'function') {
             try {
               sr.openTab(SSH_RIGHT_KIND);
               return;
             } catch {}
           }
-          openDesk(alias, 'metrics', deskId);
+          openDesk(alias, 'files', deskId);
         }
 
         function HeaderSshPill({ deskId, sessionId, t }) {
@@ -3412,14 +3446,12 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
           const restoreAlias = !live && !switching && !dropped ? (status?.lastAlias || '') : '';
           const targetAlias = switching || alias || status?.lastAlias || '';
           const showCard = !!(alias || switching || dropped || restoreAlias);
-          const metricKey = `${sid}:${alias}`;
+          const metricKey = `${sid}:${alias}:${status?.connectionId}`;
           const cached = alias ? metricsMap.get(metricKey) : null;
 
-          const [collapsed, setCollapsed] = useState(false);
-          const [pos, setPos] = useState({ top: 56, right: 20, visible: true });
+          const [collapsed, setCollapsed] = useState(true);
           const [busy, setBusy] = useState('');
           const [err, setErr] = useState('');
-          const anchorRef = useRef(null);
 
           const triggerConnect = useCallback(async (hostAlias, force = false) => {
             if (!sid || !hostAlias) return;
@@ -3432,7 +3464,11 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             setBusy('connect');
             try {
               const next = await rpc(sid, 'connect', { alias: hostAlias, ...(force ? { force: true } : {}) });
-              if (!next?.challenge) publish(sid, next);
+              if (next?.challenge) {
+                await rpc(sid, 'cancel', { alias: hostAlias });
+                setErr(t('swManage'));
+                openDesk(hostAlias, 'auth', sid);
+              } else publish(sid, next);
             } catch (e) { setErr(e?.message || String(e)); }
             finally { setBusy(''); }
           }, [sid]);
@@ -3449,58 +3485,29 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
           }, [sid]);
 
           const sampleNow = useCallback(async (force = false) => {
-            if (!sid || !alias || !live) return;
+            if (!sid || !alias || !live || status?.configChanged || switching) return;
             const prev = sessionMetrics.read().get(metricKey);
             if (!force && prev && Date.now() - prev.at < 25000) return;
             if (force) { setBusy('metrics'); setErr(''); }
             try {
-              const data = await rpc(sid, 'metrics', { alias });
+              const data = await rpc(sid, 'metrics', { alias, connectionId: status.connectionId, refresh: force });
               const next = new Map(sessionMetrics.read());
-              next.set(metricKey, { data, at: Date.now(), time: new Date().toLocaleTimeString() });
+              cacheMetric(next, metricKey, { data, at: Date.now(), time: new Date().toLocaleTimeString() });
               sessionMetrics.set(next);
             } catch (e) { if (force) setErr(e?.message || String(e)); }
             finally { if (force) setBusy(''); }
-          }, [sid, alias, live, metricKey]);
+          }, [sid, alias, live, metricKey, status?.configChanged, switching]);
 
           useEffect(() => {
             if (!sid || !alias || !live) return;
             void sampleNow(false);
-            const timer = setInterval(() => { if (!document.hidden) void sampleNow(false); }, 30000);
+            const timer = setInterval(() => { if (!document.hidden) void sampleNow(false); }, collapsed ? 60000 : 30000);
             return () => clearInterval(timer);
-          }, [sid, alias, live, sampleNow]);
-
-          useLayoutEffect(() => {
-            if (!showCard) return;
-            function updatePos() {
-              const el = anchorRef.current;
-              if (!el) return;
-              const header = el.closest('header') || el.parentElement;
-              const hr = (header || el).getBoundingClientRect();
-              if (!hr.width && !hr.height) { setPos(p => p.visible ? { ...p, visible: false } : p); return; }
-              const vw = window.visualViewport?.width || window.innerWidth;
-              setPos({
-                top: Math.round(hr.bottom + 12),
-                right: Math.max(16, Math.round(vw - hr.right + 16)),
-                visible: true,
-              });
-            }
-            updatePos();
-            let ro;
-            const hostEl = anchorRef.current?.closest('header') || anchorRef.current?.parentElement;
-            if (typeof ResizeObserver !== 'undefined' && hostEl) {
-              ro = new ResizeObserver(updatePos);
-              ro.observe(hostEl);
-            }
-            window.addEventListener('resize', updatePos);
-            return () => {
-              ro?.disconnect();
-              window.removeEventListener('resize', updatePos);
-            };
-          }, [showCard]);
+          }, [sid, alias, live, sampleNow, collapsed]);
 
           if (!showCard) return null;
           const label = targetAlias;
-          const d = cached?.data;
+          const d = switching || status?.configChanged ? null : cached?.data;
           const cpuPct = d?.cpu?.match(/([0-9.]+)%/)?.[1];
           const memPct = d?.memory?.match(/([0-9.]+)%/)?.[1];
           const diskPct = d?.disk?.match(/([0-9.]+)%/)?.[1];
@@ -3527,7 +3534,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
               h('div', { className: 'dss-tri-bar' }, h('i', { className: lvl, style: { width: (valid ? pct : 0) + '%' } })));
           };
 
-          const showTermBtn = live && canOpenSshTerminal(sid);
+          const showTermBtn = live && !switching && !status?.configChanged && canOpenSshTerminal(sid);
           const arch = osParts.length >= 3 ? osParts[2] : '';
           const headSub = [arch, lat ? lat.replace(/\s+/g, '') : ''].filter(Boolean).join(' · ');
 
@@ -3576,7 +3583,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
               },
                 h(StateDot, { state: switching ? 'ongoing' : live ? 'done' : 'error', size: 8 }),
                 h('strong', { className: 'cut', style: { fontSize: 13, fontWeight: 600 } }, label),
-                status?.isolated && h(Tag, { tone: 'info' }, t('isolatedTag')),
+                live && !switching && h(Tag, { tone: 'info' }, t(status?.isolated ? 'modeIsolated' : 'modeShared')),
                 !collapsed && headSub && h('span', { className: 'dss-panel-sub', title: d?.os || '' }, headSub),
                 (!headSub || collapsed) && h('span', { style: { flex: 1 } }),
                 collapsed && live && (cpuPct || memPct || lat) && h('span', { className: 'dss-pop-mini', title: miniTip },
@@ -3598,8 +3605,15 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                     h(IconChevronDownOutlineRegular, { size: 13 })),
                   onClick: e => { e.stopPropagation(); setCollapsed(v => !v); },
                 })),
-              !collapsed && h(Fragment, null,
-                err && h('div', { className: 'dss-error', role: 'alert' }, err),
+              live && !switching && h('div', { className: 'dss-target' },
+                h('div', { title: endpointText(status) }, endpointText(status)),
+                h('div', { title: t('currentDir') }, status.defaultCwd || '~')),
+              status?.configChanged && !switching && h('div', { className: 'dss-error', role: 'alert' },
+                t('staleConfig'), h(Button, { size: 'sm', variant: 'outline', onClick: () => triggerConnect(label, true) }, t('swReconnect'))),
+              err && h('div', { className: 'dss-error', role: 'alert' }, err),
+              cached && !switching && !status?.configChanged && (!collapsed || Date.now() - cached.at > 90000) &&
+                h('small', null, t(Date.now() - cached.at > 90000 ? 'staleData' : 'updated') + ' · ' + cached.time),
+              !collapsed && !switching && !status?.configChanged && h(Fragment, null,
                 live && h('div', { className: 'dss-tri-gauges' },
                   popGauge('cpu', d?.cpu),
                   popGauge('memory', d?.memory),
@@ -3616,8 +3630,10 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                     h('span', null, `${t('uptime')} ${d?.uptime || '—'}`),
                     d?.load
                       ? h('span', null, `${t('loadShort')} ${d.load.split(/\s+/).join(' · ')}`)
-                      : h('span', null, `${t('channels')} ${hostInfo?.activeChannels || 0}`))),
-                h('div', { className: 'dss-flat-actions' },
+                      : h('span', null, `${t('channels')} ${hostInfo?.activeChannels || 0}`)))),
+              !switching && h('div', { className: 'dss-flat-actions' },
+                  live && !status?.configChanged && h(Button, { variant: 'ghost', size: 'sm',
+                    onClick: () => openRightOrDesk(label, sid) }, t('filesTab')),
                   showTermBtn && h(Button, {
                     variant: 'ghost', size: 'sm',
                     icon: h(IconTerminalOutlineRegular, { size: 13 }),
@@ -3627,7 +3643,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                     variant: 'ghost', size: 'sm',
                     icon: h(IconRightUpOutlineRegular, { size: 13 }),
                     onClick: () => openDesk(label, 'config', sid),
-                  }, t('hostDetails'))))));
+                  }, t('hostDetails')))));
         }
 
         function SshRightPane({ deskId, sessionId, t }) {
@@ -3638,99 +3654,44 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
           const alias = status?.host || '';
           const hostInfo = alias ? status?.hosts?.find(x => x.alias === alias) : null;
           const live = hostInfo?.status === 'connected';
-          const metricKey = `${sid}:${alias}`;
+          const metricKey = `${sid}:${alias}:${status?.connectionId}`;
           const cached = alias ? metricsMap.get(metricKey) : null;
 
           const [copied, setCopied] = useState(false);
           const [busy, setBusy] = useState('');
           const [err, setErr] = useState('');
-          const [msg, setMsg] = useState('');
-          const [dir, setDir] = useState({ path: '', input: '', parent: '', entries: [], truncated: false, loadedFor: '' });
-          const [dragOver, setDragOver] = useState(false);
-          const uploadInput = useRef(null);
-          const [askConfirm, confirmDialog] = useConfirm(t);
-
+          const [tab, setTab] = useState('files');
+          const operation = useSyncExternalStore(switchOps.subscribe, switchOps.read).get(sid);
+          const switching = status?.switching || operation?.busy;
           useEffect(() => () => { void rpc(null, 'dispose', {}, scope).catch(() => {}); }, [scope]);
 
           const refreshMetrics = useCallback(async () => {
             if (!sid || !alias || !live) return;
             setBusy('metrics'); setErr('');
             try {
-              const data = await rpc(sid, 'metrics', { alias });
+              const data = await rpc(sid, 'metrics', { alias, connectionId: status.connectionId, refresh: true });
               const next = new Map(sessionMetrics.read());
-              next.set(metricKey, { data, at: Date.now(), time: new Date().toLocaleTimeString() });
+              cacheMetric(next, metricKey, { data, at: Date.now(), time: new Date().toLocaleTimeString() });
               sessionMetrics.set(next);
             } catch (e) { setErr(e?.message || String(e)); }
             finally { setBusy(''); }
           }, [sid, alias, live, metricKey]);
 
-          const loadDir = useCallback(async targetPath => {
-            if (!alias || !live) return;
-            setBusy('sftp'); setErr('');
-            try {
-              const data = await rpc(null, 'listDir', { alias, path: targetPath || '.', agentId: sid }, scope);
-              setDir({ path: data.path, input: data.path, parent: data.parent || '', entries: data.entries || [], truncated: !!data.truncated, loadedFor: alias });
-            } catch (e) { setErr(e?.message || String(e)); }
-            finally { setBusy(''); }
-          }, [alias, live, sid, scope]);
-
           useEffect(() => {
-            if (!alias || !live) { setDir({ path: '', input: '', parent: '', entries: [], truncated: false, loadedFor: '' }); return; }
-            if (!sessionMetrics.read().get(metricKey)) void refreshMetrics();
-            if (dir.loadedFor !== alias) void loadDir('.');
-          }, [alias, live, metricKey, dir.loadedFor, refreshMetrics, loadDir]);
+            if (tab !== 'metrics' || !live || switching || status?.configChanged) return;
+            if (!cached || Date.now() - cached.at > 25000) void refreshMetrics();
+            const timer = setInterval(() => { if (!document.hidden) void refreshMetrics(); }, 30000);
+            return () => clearInterval(timer);
+          }, [tab, live, switching, status?.configChanged, refreshMetrics]);
 
           function copyCmd() {
             if (!alias || !navigator.clipboard?.writeText) return;
-            void navigator.clipboard.writeText(`ssh ${alias}`).then(() => {
+            void navigator.clipboard.writeText(sshCommand(alias, status.configPath)).then(() => {
               setCopied(true);
               setTimeout(() => setCopied(false), 1800);
             }).catch(() => {});
           }
 
-          async function downloadItem(item) {
-            if (!alias || !dir.path || busy) return;
-            const fullPath = dir.path === '/' ? `/${item.name}` : `${dir.path}/${item.name}`;
-            setBusy('sftp'); setErr(''); setMsg('');
-            try {
-              const res = await rpc(null, 'downloadFile', { alias, path: fullPath, agentId: sid }, scope);
-              const raw = atob(res.base64);
-              const bytes = new Uint8Array(raw.length);
-              for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
-              const url = URL.createObjectURL(new Blob([bytes]));
-              const a = document.createElement('a');
-              a.href = url; a.download = res.name || item.name;
-              document.body.appendChild(a); a.click(); a.remove();
-              setTimeout(() => URL.revokeObjectURL(url), 5000);
-              setMsg(`${t('downloadedOk')}: ${res.name}`);
-            } catch (e) { setErr(e?.message || String(e)); }
-            finally { setBusy(''); }
-          }
-
-          async function uploadFile(fileObj) {
-            if (!fileObj || !alias || busy) return;
-            if (fileObj.size > 8 * 1024 * 1024) { setErr(t('fileTooLarge')); return; }
-            const exists = dir.entries.some(e => e.name === fileObj.name);
-            let overwrite = false;
-            if (exists) {
-              overwrite = await askConfirm({ title: t('overwriteTitle'), description: `${fileObj.name}\n${t('overwriteConfirm')}`, confirmLabel: t('confirmAction') });
-              if (!overwrite) return;
-            }
-            const bytes = new Uint8Array(await fileObj.arrayBuffer());
-            let bin = '';
-            for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-            const targetDir = dir.path || '.';
-            setBusy('sftp'); setErr(''); setMsg('');
-            try {
-              const up = await rpc(null, 'uploadFile', { alias, dir: targetDir, name: fileObj.name, base64: btoa(bin), overwrite, agentId: sid }, scope);
-              const data = await rpc(null, 'listDir', { alias, path: targetDir, agentId: sid }, scope);
-              setDir({ path: data.path, input: data.path, parent: data.parent || '', entries: data.entries || [], truncated: !!data.truncated, loadedFor: alias });
-              setMsg(`${t('uploadedOk')}: ${up.path}`);
-            } catch (e) { setErr(e?.message || String(e)); }
-            finally { setBusy(''); }
-          }
-
-          const fmtSize = n => !Number.isFinite(n) ? '—' : n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)}K` : `${(n / 1048576).toFixed(1)}M`;
           const miniGauge = (key, raw) => {
             const pct = Number(String(raw || '').match(/([0-9.]+)%/)?.[1]);
             const valid = Number.isFinite(pct);
@@ -3740,117 +3701,58 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
               h('div', { className: 'gauge-bar' }, h('i', { className: lvl, style: { width: (valid ? pct : 0) + '%' } })));
           };
 
-          if (!alias || !live) {
+          if (!alias || !live || switching) {
             return h('div', { className: 'sshDesk sshRightPane' },
-              h('div', { className: 'rp-body' },
-                h('div', { className: 'empty-card' },
-                  h(IconTerminalOutlineRegular, { size: 22 }),
-                  h('div', null, t('rightPaneEmpty')),
-                  h(Button, { variant: 'outline', size: 'sm', onClick: () => openDesk(undefined, undefined, sid) }, t('openDesk')))),
-              confirmDialog);
+              h('div', { className: 'empty-card' }, h(IconTerminalOutlineRegular, { size: 22 }),
+                h('div', null, t(switching ? 'connecting' : 'rightPaneEmpty')),
+                h(Button, { variant: 'outline', size: 'sm', onClick: () => openDesk(undefined, undefined, sid) }, t('openDesk'))));
           }
 
           const d = cached?.data;
-          return h('div', {
-            className: 'sshDesk sshRightPane sftp-drop' + (dragOver ? ' over' : ''),
-            onDragOver: e => { e.preventDefault(); setDragOver(true); },
-            onDragLeave: () => setDragOver(false),
-            onDrop: e => {
-              e.preventDefault(); setDragOver(false);
-              const f = e.dataTransfer?.files?.[0];
-              if (f) void uploadFile(f);
-            },
-          },
-          h('div', { className: 'rp-head' },
-            h(StateDot, { state: 'done', size: 8 }),
-            h('strong', { className: 'cut', style: { fontSize: 13.5 } }, alias),
-            status?.isolated && h(Tag, { tone: 'info' }, t('isolatedTag')),
-            h('span', { className: 'grow' }),
-            h(Button, {
-              variant: 'ghost', size: 'sm', className: 'icon-only',
-              title: `ssh ${alias}`, 'aria-label': t('copySshCmd'),
-              icon: h(copied ? IconCheckOutlineRegular : IconCopyOutlineRegular, { size: 13 }),
-              onClick: copyCmd,
-            }),
-            h(Button, {
-              variant: 'ghost', size: 'sm', className: 'icon-only', disabled: !!busy,
-              title: t('swRefresh'), 'aria-label': t('swRefresh'),
-              icon: h(IconRefreshOutlineRegular, { size: 14 }),
-              onClick: () => { void refreshMetrics(); void loadDir(dir.path || '.'); },
-            }),
-            h(Button, {
-              variant: 'ghost', size: 'sm', className: 'icon-only',
-              title: t('hostDetails'), 'aria-label': t('hostDetails'),
-              icon: h(IconRightUpOutlineRegular, { size: 13 }),
-              onClick: () => openDesk(alias, 'config', sid),
-            })),
-          h('div', { className: 'rp-body' },
-            err && h('div', { className: 'banner is-err', role: 'alert' }, err),
-            !err && msg && h('div', { className: 'banner is-ok', role: 'status' }, msg),
-            h('div', { className: 'rp-metrics' },
-              miniGauge('cpu', d?.cpu),
-              miniGauge('memory', d?.memory),
-              miniGauge('disk', d?.disk)),
-            d && h('div', { className: 'row', style: { fontSize: 11.5, color: 'var(--sub)' } },
-              h('span', { className: 'cut' }, `${t('uptime')} ${d.uptime || '—'}`),
-              h('span', { className: 'grow' }),
-              h('span', null, d.latency || '')),
-            Array.isArray(d?.extras) && d.extras.length > 0 && h('div', { className: 'rail-extras' },
-              d.extras.map(ex => h('div', { key: ex.key, className: 'rail-extra-row', title: `${ex.label}: ${ex.value}` },
-                h('span', null, ex.label),
-                h('b', null, ex.value)))),
-            h('div', { className: 'desk-card', style: { display: 'flex', flexDirection: 'column', minHeight: 0, flex: '1 1 auto' } },
-              h('div', { className: 'card-head', style: { padding: '8px 10px' } },
-                h(IconFolderFallback, { size: 14 }),
-                h('span', { className: 'card-title', style: { fontSize: 12.5 } }, t('filesTab')),
-                h('span', { className: 'grow' }),
-                h('input', {
-                  ref: uploadInput, type: 'file', style: { display: 'none' },
-                  onChange: e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void uploadFile(f); },
-                }),
-                h(Button, {
-                  variant: 'outline', size: 'sm', disabled: !!busy,
-                  icon: h(IconUploadOutlineRegular, { size: 12 }),
-                  onClick: () => uploadInput.current?.click(),
-                }, t('uploadFile'))),
-              h('form', {
-                className: 'sftp-bar', style: { padding: '8px 10px', borderBottom: '0.5px solid var(--edge)' },
-                onSubmit: e => { e.preventDefault(); void loadDir(dir.input.trim() || '.'); },
-              },
-              h(Button, {
-                variant: 'ghost', size: 'sm', className: 'icon-only', disabled: !!busy || !dir.parent,
-                title: t('parentDir'), 'aria-label': t('parentDir'),
-                icon: h(IconChevronLeftOutlineRegular, { size: 13 }),
-                onClick: () => void loadDir(dir.parent),
-              }),
-              h(Input, {
-                className: 'sftp-path', value: dir.input, disabled: !!busy, spellCheck: false, placeholder: '~',
-                onChange: e => setDir(s => ({ ...s, input: e.target.value })),
-              })),
-              !dir.entries.length
-                ? h('div', { className: 'empty-card', style: { padding: 18 } }, busy === 'sftp' ? t('busy') : t('emptyDir'))
-                : h('div', { className: 'sftp-list', style: { maxHeight: 'none', flex: '1 1 auto' } },
-                  dir.entries.map(item => {
-                    const isDir = item.kind === 'dir';
-                    const nextPath = dir.path === '/' ? `/${item.name}` : `${dir.path}/${item.name}`;
-                    return h('div', {
-                      key: item.name,
-                      className: 'sftp-row' + (isDir ? ' dir' : ''),
-                      onClick: () => { if (isDir && !busy) void loadDir(nextPath); },
-                    },
-                    fileGlyph(item, 15),
-                    h('span', { className: 'sftp-name', title: item.name }, item.name + (isDir ? '/' : '')),
-                    h('span', { className: 'sftp-meta' }, isDir ? '—' : fmtSize(item.size)),
-                    !isDir
-                      ? h(Button, {
-                        variant: 'ghost', size: 'sm', className: 'icon-only', disabled: !!busy,
-                        title: t('downloadFile'), 'aria-label': t('downloadFile'),
-                        icon: h(IconDownloadOutlineRegular, { size: 12 }),
-                        onClick: e => { e.stopPropagation(); void downloadItem(item); },
-                      })
-                      : h('span', { style: { width: 24 } }));
-                  })))),
-          confirmDialog);
+          const tabItems = [
+            { value: 'files', label: t('filesTab') },
+            { value: 'metrics', label: t('metrics') },
+            { value: 'connection', label: t('connectionTab') },
+          ];
+          return h('div', { className: 'sshDesk sshRightPane' },
+            h('div', { className: 'rp-head' },
+              h(StateDot, { state: status.configChanged ? 'warning' : 'done', size: 8 }),
+              h('strong', { className: 'cut' }, alias),
+              h('span', { className: 'cut grow', title: endpointText(status) }, endpointText(status)),
+              h(Button, { variant: 'ghost', size: 'sm', className: 'icon-only',
+                title: t('hostDetails'), 'aria-label': t('hostDetails'),
+                icon: h(IconRightUpOutlineRegular, { size: 13 }), onClick: () => openDesk(alias, 'config', sid) })),
+            h('div', { className: 'rp-body' },
+              h(SegmentedTabs, { items: tabIds(scope, tabItems), value: tab, onChange: setTab, label: t('title'), size: 'sm' }),
+              h('div', { className: 'rp-tab', ...tabPanel(scope, tab) }, status.configChanged
+                ? h('div', { className: 'banner is-err', role: 'alert' }, t('staleConfig'),
+                  h(Button, { size: 'sm', variant: 'outline', onClick: () => {
+                    const reconnect = sessionConnectors.get(sid);
+                    if (reconnect) reconnect(alias, true);
+                    else openDesk(alias, 'config', sid);
+                  } }, t('swReconnect')))
+                : tab === 'files'
+                  ? h(FileBrowser, { key: status.connectionId, entry: { ...status, alias }, agentId: sid, scope, t, compact: true })
+                  : tab === 'metrics'
+                    ? h(Fragment, null,
+                      err && h('div', { className: 'banner is-err', role: 'alert' }, err),
+                      h('div', { className: 'rp-metrics' }, ['cpu','memory','disk'].map(key => miniGauge(key, d?.[key]))),
+                      h('div', { className: 'rail-extras' },
+                        [['uptime', d?.uptime], ['latency', d?.latency], ['loadShort', d?.load]].map(([key, val]) =>
+                          h('div', { className: 'rail-extra-row', key }, h('span', null, t(key)), h('b', null, val || '—'))),
+                        d?.extras?.map(ex => h('div', { className: 'rail-extra-row', key: ex.key }, h('span', null, ex.label), h('b', null, ex.value)))),
+                      h('div', { className: 'row' },
+                        cached && h('small', null, t(Date.now() - cached.at > 90000 ? 'staleData' : 'updated') + ' · ' + cached.time), space,
+                        h(Button, { size: 'sm', variant: 'ghost', disabled: !!busy, onClick: refreshMetrics }, t('swRefresh'))))
+                    : h(Fragment, null,
+                      h('div', { className: 'desk-card' }, h('div', { className: 'card-body' },
+                        h('strong', null, endpointText(status)),
+                        h('span', null, t('currentDir') + ' · ' + (status.defaultCwd || '~')),
+                        h('span', null, t(status.isolated ? 'modeIsolated' : 'modeShared') + ' · ' + t('channels') + ' ' + (hostInfo.activeChannels || 0)),
+                        h('code', null, sshCommand(alias, status.configPath)),
+                        h(Button, { variant: 'outline', size: 'sm', onClick: copyCmd }, t(copied ? 'copied' : 'copySshCmd')),
+                        canOpenSshTerminal(sid) && h(Button, { variant: 'outline', size: 'sm',
+                          onClick: () => openSshTerminal(sid, alias, status.configPath) }, t('openTerminal'))))))));
         }
 
         const tr = ctx.locale.bind(ns);

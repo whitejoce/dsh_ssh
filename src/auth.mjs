@@ -104,6 +104,7 @@ export function login(engine, alias, vault, ttl=120000, {password,save,unchanged
       try {
         const status=await engine.connect(alias,controller.signal,{confirmHostKey,promptAuth,credentialCache:cache,passwordOnly,...(sshConfigPath ? {sshConfigPath} : {})})
         controller.signal.throwIfAborted()
+        if(unchanged && !unchanged()){ stale=true; throw Error('SSH configuration changed') }
         if(passwordOnly && !cache.verified) throw Error('Password not verified')
         // The transport commits credentials only after SSH authentication succeeds.
         for(const record of cache.writes.splice(0)){
@@ -111,6 +112,7 @@ export function login(engine, alias, vault, ttl=120000, {password,save,unchanged
           catch {warning='已连接，但无法将密码保存到系统凭据管理器。'}
         }
         controller.signal.throwIfAborted()
+        if(unchanged && !unchanged()){ stale=true; throw Error('SSH configuration changed') }
         success=true
         delivery.resolve({...status,vault:vault.available,...(warning ? {warning} : {})})
       } catch(err) {

@@ -50,11 +50,12 @@ function normalizeHostPolicy(raw) {
   const connectionMode = VALID_HOST_MODES.has(raw?.connectionMode) ? raw.connectionMode : 'inherit'
   const note = cleanText(raw?.note, 160)
   const defaultCwd = cleanText(raw?.defaultCwd, 512)
-  return { autoConnect, connectionMode, note, defaultCwd }
+  return { autoConnect, connectionMode, note, defaultCwd, pinned: raw?.pinned === true }
 }
 
 function compactHostPolicy(norm) {
   const out = {}
+  if (norm.pinned) out.pinned = true
   if (norm.autoConnect) out.autoConnect = true
   if (norm.connectionMode !== 'inherit') out.connectionMode = norm.connectionMode
   if (norm.note) out.note = norm.note
@@ -108,7 +109,7 @@ function emptyPolicy(file) {
     standbyIdleMin: DEFAULT_STANDBY_IDLE_MIN,
     sshConfigPath: '',
     hosts: Object.create(null),
-    metrics: { custom: [] },
+    metrics: { custom: [], byHost: Object.create(null) },
     sessionBindings: Object.create(null),
     file,
   }
@@ -131,6 +132,10 @@ export function readPolicy(configFile = defaultConfigPath) {
         }
       }
     }
+    const byHost = Object.create(null)
+    for (const [alias, items] of Object.entries(parsed?.metrics?.byHost || {})) {
+      if (Array.isArray(items)) byHost[alias] = items.map(normalizeCustomMetric).filter(Boolean).slice(0, MAX_CUSTOM_METRICS)
+    }
     const custom = Array.isArray(parsed?.metrics?.custom)
       ? parsed.metrics.custom.map(normalizeCustomMetric).filter(Boolean).slice(0, MAX_CUSTOM_METRICS)
       : []
@@ -139,7 +144,7 @@ export function readPolicy(configFile = defaultConfigPath) {
       standbyIdleMin: normalizeStandbyIdleMin(parsed?.standbyIdleMin),
       sshConfigPath: normalizeSshConfigPath(parsed?.sshConfigPath),
       hosts,
-      metrics: { custom },
+      metrics: { custom, byHost },
       sessionBindings: normalizeSessionBindings(parsed?.sessionBindings),
       file,
     }
@@ -175,6 +180,7 @@ function writePolicyObject(configFile, next) {
     metrics: next.metrics,
     ...(hasBindings ? { sessionBindings } : {}),
   }, null, 2) + '\n'
+  if (Buffer.byteLength(payload) > 256 * 1024) throw new Error('SSH policy exceeds 256 KiB')
   const tmp = path.join(dir, `.dsh-ssh-policy-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2, 8)}.tmp`)
   fs.writeFileSync(tmp, payload, { mode: 0o600, flag: 'wx' })
   try {
@@ -220,11 +226,15 @@ export function saveGlobalPolicy({ connectionMode, standbyIdleMin, sshConfigPath
   })
 }
 
-export function saveHostPolicy({ alias, autoConnect, connectionMode, note, defaultCwd }, configFile = defaultConfigPath) {
+export function saveHostPolicy({ alias, pinned, autoConnect, connectionMode, note, defaultCwd }, configFile = defaultConfigPath) {
   if (typeof alias !== 'string' || !alias || alias.length > 255) throw new Error('Invalid SSH alias')
   const current = readPolicy(configFile)
   const prev = getHostPolicy(current, alias)
   const next = { ...prev }
+  if (pinned !== undefined) {
+    if (typeof pinned !== 'boolean') throw new Error('Invalid pinned value')
+    next.pinned = pinned
+  }
   if (autoConnect !== undefined) {
     if (typeof autoConnect !== 'boolean') throw new Error('Invalid autoConnect value')
     next.autoConnect = autoConnect
@@ -255,7 +265,10 @@ export function saveHostPolicy({ alias, autoConnect, connectionMode, note, defau
   })
 }
 
-export function saveMetricsConfig({ custom }, configFile = defaultConfigPath) {
+export function saveMetricsConfig({ alias, custom, inherit = false }, configFile = defaultConfigPath) {
+  if (alias !== undefined && (typeof alias !== 'string' || !alias || alias.length > 255)) throw new Error('Invalid SSH alias')
+  if (inherit && !alias) throw new Error('Expected an SSH alias')
+  if (inherit) custom = []
   if (!Array.isArray(custom) || custom.length > MAX_CUSTOM_METRICS) {
     throw new Error(`Custom metrics must be an array of up to ${MAX_CUSTOM_METRICS} items`)
   }
@@ -268,14 +281,10 @@ export function saveMetricsConfig({ custom }, configFile = defaultConfigPath) {
     normalized.push(clean)
   }
   const current = readPolicy(configFile)
-  return writePolicyObject(configFile, {
-    connectionMode: current.connectionMode,
-    standbyIdleMin: current.standbyIdleMin,
-    sshConfigPath: current.sshConfigPath,
-    hosts: current.hosts,
-    metrics: { custom: normalized },
-    sessionBindings: current.sessionBindings,
-  })
+  if (inherit) delete current.metrics.byHost[alias]
+  else if (alias) current.metrics.byHost[alias] = normalized
+  else current.metrics.custom = normalized
+  return writePolicyObject(configFile, current)
 }
 
 export function getSessionBinding(policy, sessionId) {

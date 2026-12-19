@@ -407,3 +407,66 @@ test('SFTP browser listDir, uploadBytes and downloadBytes round trip on loopback
   assert.equal(listed.path, '/');
   assert.ok(listed.entries.some(e => e.name === 'sample' && e.kind === 'file'));
 });
+
+test('browser mutations resolve the parent only and paginate directory entries', async t => {
+  const { engine } = await fixture(t)
+  await engine.connect('local')
+  const actions = []
+  const sftp = {
+    end() {},
+    realpath(p, cb) { cb(null, p === '/data/link' ? '/real-file' : p) },
+    lstat(p, cb) { cb(null, {mode:0o120777}) },
+    unlink(p, cb) { actions.push(['remove', p]); cb() },
+    rename(p, dest, cb) { actions.push(['rename', p, dest]); cb() },
+    readdir(p, cb) { cb(null, Array.from({length:502}, (_, i) => ({filename:'file-' + (1000+i)}))) },
+  }
+  t.mock.method(Ssh2Transport.prototype, 'openSftp', async () => sftp)
+  await engine.renamePath('/data/link', 'renamed')
+  await engine.removePath('/data/link', 'link')
+  await assert.rejects(engine.removePath('/data/link', 'file'), /changed/)
+  await assert.rejects(engine.renamePath('/data/link', ' .. '), /Invalid/)
+  assert.deepEqual(actions, [['rename','/data/link','/data/renamed'], ['remove','/data/link']])
+  const page = await engine.listDir('/data')
+  assert.equal(page.total, 502)
+  assert.equal(page.truncated, true)
+  assert.equal(page.entries.length, 500)
+  const next = await engine.listDir('/data', undefined, 500)
+  assert.equal(next.truncated, false)
+  assert.deepEqual(next.entries.map(e => e.name), ['file-1500','file-1501'])
+})
+
+test('failed browser replacement preserves original, removes temporary file and requires atomic rename', async t => {
+  const { engine } = await fixture(t)
+  await engine.connect('local')
+  const files = new Map([['/data/sample','original']])
+  let fail = true
+  const sftp = {
+    end() {},
+    realpath(p, cb) { cb(null, p) },
+    lstat(p, cb) { cb(null, {isFile:()=>true, mode:0o100640, size:files.get(p).length, mtime:1}) },
+    open(p, flag, mode, cb) {
+      assert.equal(flag,'wx')
+      assert.notEqual(p, '/data/sample')
+      files.set(p,'')
+      cb(null,p)
+    },
+    write(p, buf, off, len, pos, cb) {
+      files.set(p,buf.toString())
+      cb(fail ? Error('write failed') : null)
+    },
+    close(p, cb) { cb() },
+    chmod(p, mode, cb) { assert.equal(mode,0o640); cb() },
+    unlink(p, cb) { files.delete(p); cb() },
+    ext_openssh_rename(p, target, cb) { cb(Error('unsupported')) },
+  }
+  t.mock.method(Ssh2Transport.prototype, 'openSftp', async () => sftp)
+  const upload = () => engine.uploadBytes('/data','sample',Buffer.from('replacement').toString('base64'),true)
+  await assert.rejects(upload(), /write failed/)
+  assert.deepEqual([...files], [['/data/sample','original']])
+  fail = false
+  await assert.rejects(upload(), /unsupported/)
+  assert.deepEqual([...files], [['/data/sample','original']])
+  sftp.ext_openssh_rename = (p, target, cb) => { files.set(target, files.get(p)); files.delete(p); cb() }
+  await upload()
+  assert.deepEqual([...files], [['/data/sample','replacement']])
+})

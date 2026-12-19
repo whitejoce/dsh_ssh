@@ -442,3 +442,144 @@ test('read-only tools work without approval service, disconnected ssh_status dia
   assert.match(card.description, /# stdin \(2 lines,/)
   assert.match(card.description, /echo hi/)
 })
+
+function reviewFixture(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'dsh-ssh-regression-'))
+  const file = join(dir, 'config')
+  const configure = host => writeFileSync(file, 'Host box\n HostName ' + host + '\nHost spare\n')
+  configure('before.example')
+  const agent = {id:'session-test', session:{id:'session-test', mode:'danger-full-access'}}
+  const scope = randomUUID()
+  const {ctx, tools} = fixture()
+  const engines = []
+  let gate
+  const install = () => installDesk(ctx, () => {
+    let host = ''
+    const engine = {
+      disposed: 0, samples: [], writes: 0,
+      status: () => ({host, hosts:[{alias:host, status:'connected'}]}),
+      async connect(alias) { host = alias; if (gate) { gate.started.resolve(); await gate.finish.promise } },
+      endpoint: () => ({hostname:'before.example', port:22, username:'tester'}),
+      dispose() { this.disposed++ },
+      listDir: path => ({path, entries:[]}),
+      removePath() { this.writes++ },
+      metrics(_, items) { this.samples.push(items); return {cpu:'30%'} },
+    }
+    engines.push(engine)
+    return engine
+  }, file, {available:false})
+  const act = install()
+  const manage = (action, payload={}) => act.manage(scope, action, payload)
+  t.after(async () => { await ctx.close(); rmSync(dir, {recursive:true,force:true}) })
+  return {act, agent, manage, ctx, tools, engines, install, configure,
+    pause: () => gate = {started:Promise.withResolvers(), finish:Promise.withResolvers()}}
+}
+
+test('DSH Session objects support overview navigation and restoration across instances', async t => {
+  const {agent, act, manage, ctx, install} = reviewFixture(t)
+  await act(agent, 'connect', {alias:'box'})
+  assert.equal((await manage('overview')).sessions[0].sessionId, agent.session.id)
+  await ctx.close()
+  const restored = install()
+  assert.equal((await restored(agent, 'status', {})).lastAlias, 'box')
+  assert.equal((await restored(agent, 'dismissRestore', {})).lastAlias, undefined)
+})
+
+test('management refuses outdated configuration and stale browser identities', async t => {
+  const {act, agent, manage, configure, engines, tools} = reviewFixture(t)
+  const first = await act(agent, 'connect', {alias:'box'})
+  const binding = {alias:'box', connectionId:first.connectionId}
+  assert.ok(binding.connectionId)
+  assert.equal((await manage('listDir', binding)).connectionId, first.connectionId)
+  configure('after.example')
+  const host = (await manage('overview')).hosts[0]
+  assert.equal(host.configChanged, true)
+  assert.equal(host.endpoint.hostname, 'before.example')
+  assert.equal(host.fields.HostName, 'after.example')
+  await assert.rejects(manage('listDir', binding), /配置已更改/)
+  await assert.rejects(tools.ssh_exec.execute({host:'box',command:'pwd'}, {agent}), /配置已更改/)
+  await act(agent, 'connect', {alias:'box',force:true})
+  await assert.rejects(manage('removeFile', binding), /连接已切换/)
+  await assert.rejects(manage('removeFile', {alias:'box'}), /刷新/)
+  assert.equal(engines[1].writes, 0)
+})
+
+test('an automatic login cannot overwrite a manual disconnect or switch', async t => {
+  const {act, agent, manage, tools, pause, engines} = reviewFixture(t)
+  await manage('policy', {alias:'box',autoConnect:true})
+  const gate = pause()
+  const pending = tools.ssh_connect.execute({host:'box'}, {agent})
+  await gate.started.promise
+  await act(agent, 'disconnect', {})
+  gate.finish.resolve()
+  await assert.rejects(pending)
+  assert.equal((await act(agent, 'status', {})).host, '')
+  assert.equal(engines[0].disposed, 1)
+  const approval = Promise.withResolvers()
+  agent.session.mode = 'workspace-write'
+  const ctx = reviewFixture(t)
+  ctx.ctx.approval = {request: () => approval.promise}
+  await ctx.manage('policy', {alias:'box',autoConnect:true})
+  const awaiting = ctx.tools.ssh_connect.execute({host:'box'}, {agent})
+  await ctx.act(agent, 'connect', {alias:'spare'})
+  approval.resolve('allowed-once')
+  await assert.rejects(awaiting)
+  assert.equal((await ctx.act(agent, 'status', {})).host, 'spare')
+})
+
+test('pool replacements release standby refs and dispose every engine once', async t => {
+  const {act, agent, manage, engines, ctx} = reviewFixture(t)
+  await manage('connect', {alias:'box', standby:true})
+  await manage('dispose')
+  await manage('connect', {alias:'box', standby:true, force:true})
+  await act(agent, 'connect', {alias:'box'})
+  await ctx.close()
+  assert.deepEqual(engines.map(x => x.disposed), [1,1])
+})
+
+test('metrics inherit global JSON, support host overrides and do not run custom commands for Agent status', async t => {
+  const {act, agent, manage, tools, engines} = reviewFixture(t)
+  const metric = key => [{key, label:key, command:'echo sample'}]
+  await manage('metricsConfig', {custom:metric('global')})
+  await manage('metricsConfig', {alias:'box', custom:metric('local')})
+  await manage('policy', {alias:'box', pinned:true, note:'dev', defaultCwd:'/work'})
+  await act(agent, 'connect', {alias:'box'})
+  const host = (await act(agent, 'switcher', {})).hosts[0]
+  assert.ok(host.pinned && host.lastUsed && host.connected)
+  assert.equal((await manage('listDir', {alias:'box'})).path, '/work')
+  await Promise.all([act(agent, 'metrics', {}), manage('metrics', {alias:'box'})])
+  await tools.ssh_status.execute({metrics:true}, {agent})
+  assert.deepEqual(engines[0].samples, [metric('local'), []])
+  await manage('metricsConfig', {alias:'box', custom:[]})
+  await act(agent, 'metrics', {refresh:true})
+  assert.deepEqual(engines[0].samples.at(-1), [])
+  await manage('metricsConfig', {alias:'box', inherit:true})
+  await act(agent, 'metrics', {})
+  assert.deepEqual(engines[0].samples.at(-1), metric('global'))
+  await act(agent, 'connect', {alias:'spare'})
+  await act(agent, 'metrics', {})
+  assert.deepEqual(engines[1].samples, [metric('global')])
+})
+
+test('a session file view never falls back to a standby connection after switching', async t => {
+  const {act, agent, manage} = reviewFixture(t)
+  await manage('connect', {alias:'box',standby:true})
+  const first = await act(agent, 'connect', {alias:'box'})
+  const binding = {alias:'box', connectionId:first.connectionId, agentId:agent.id, sessionOnly:true}
+  await manage('listDir', binding)
+  await act(agent, 'connect', {alias:'spare'})
+  await assert.rejects(manage('listDir', binding))
+  assert.equal((await manage('listDir', {alias:'box'})).connectionId, first.connectionId)
+})
+
+test('interactive login cannot commit when the configuration changes during authentication', async t => {
+  const {act, agent, configure, pause, engines} = reviewFixture(t)
+  const gate = pause()
+  const pending = act(agent, 'connect', {alias:'box'})
+  await gate.started.promise
+  configure('different.example')
+  gate.finish.resolve()
+  await assert.rejects(pending, /配置已更改/)
+  assert.equal((await act(agent, 'status', {})).host, '')
+  assert.equal(engines[0].disposed, 1)
+})

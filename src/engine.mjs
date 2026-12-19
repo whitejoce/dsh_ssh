@@ -143,7 +143,7 @@ function sftpCall(fn) {
 }
 
 async function resolveRemoteTarget(sftp, rawPath) {
-  const trimmed = typeof rawPath === 'string' ? rawPath.trim() : '';
+  const trimmed = typeof rawPath === 'string' ? rawPath : '';
   if (!trimmed || trimmed === '.' || trimmed === '~') {
     return sftpCall(cb => sftp.realpath('.', cb));
   }
@@ -153,6 +153,17 @@ async function resolveRemoteTarget(sftp, rawPath) {
     return sftpCall(cb => sftp.realpath(joined, cb)).catch(() => joined);
   }
   return sftpCall(cb => sftp.realpath(trimmed, cb));
+}
+
+// Resolve only the parent for mutations. REALPATH on the leaf follows links.
+async function remoteEntry(sftp, raw) {
+  if (!nonempty(raw) || raw.endsWith('/') || ['.', '..', '~'].includes(path.posix.basename(raw))) {
+    throw new Error('Invalid remote entry.');
+  }
+  const parent = await resolveRemoteTarget(sftp, path.posix.dirname(raw));
+  const full = path.posix.join(parent, path.posix.basename(raw));
+  const attrs = await sftpCall(cb => sftp.lstat(full, cb));
+  return { full, attrs };
 }
 
 function entryKind(attrs) {
@@ -393,6 +404,11 @@ export function createEngine() {
   }
   return {
     status, disconnect,
+    endpoint() {
+      if (!current) return;
+      const { hostname, port, username } = current.runtime.getHostState(current.alias);
+      return { hostname, port, username };
+    },
     resetTurnBudget(sessionKey) { current?.outputStore.resetTurn(sessionKey); },
     releaseSession(sessionKey) { if (sessionKey) current?.outputStore.release(sessionKey); },
     async connect(alias, signal, auth) {
@@ -434,7 +450,7 @@ export function createEngine() {
       try { return await scoped(current, signal, (rt, s) => sample(rt, s, customMetrics)); }
       catch { throw new Error(signal?.aborted ? errors.aborted : 'Linux metrics unavailable.'); }
     },
-    async listDir(remotePath, signal) {
+    async listDir(remotePath, signal, offset = 0) {
       if (!connected()) throw new Error(errors.denied);
       const transport = current.transport();
       if (!transport?.withSftp) throw new Error('SFTP unavailable.');
@@ -454,9 +470,10 @@ export function createEngine() {
             if (a.kind !== 'dir' && b.kind === 'dir') return 1;
             return a.name.localeCompare(b.name);
           });
-        const truncated = entries.length > MAX_LIST_ENTRIES;
+        if (!Number.isSafeInteger(offset) || offset < 0) throw new Error('Invalid directory offset.');
+        const truncated = entries.length > offset + MAX_LIST_ENTRIES;
         const parent = absPath === '/' ? '' : path.posix.dirname(absPath);
-        return { path: absPath, parent, truncated, entries: entries.slice(0, MAX_LIST_ENTRIES) };
+        return { path: absPath, parent, truncated, offset, total: entries.length, entries: entries.slice(offset, offset + MAX_LIST_ENTRIES) };
       }));
     },
     async downloadBytes(remotePath, signal) {
@@ -506,18 +523,43 @@ export function createEngine() {
       return scoped(current, signal, (_, s) => transport.withSftp(s, async sftp => {
         const baseDir = await resolveRemoteTarget(sftp, remoteDir || '.');
         const targetPath = path.posix.join(baseDir, fileName);
-        if (!overwrite) {
-          const exists = await sftpCall(cb => sftp.stat(targetPath, cb)).then(() => true, err => (err?.code === 2 || err?.code === 'ENOENT') ? false : Promise.reject(err));
-          if (exists) throw new Error('Remote file already exists.');
-        }
-        await new Promise((resolve, reject) => {
-          const stream = sftp.createWriteStream(targetPath);
-          const onAbort = () => { stream.destroy(new Error(errors.aborted)); };
-          s.addEventListener('abort', onAbort, { once: true });
-          stream.on('error', err => { s.removeEventListener('abort', onAbort); reject(err); });
-          stream.on('close', () => { s.removeEventListener('abort', onAbort); resolve(); });
-          stream.end(buf);
+        const stat = () => sftpCall(cb => sftp.lstat(targetPath, cb)).catch(err => {
+          if (err?.code === 2 || err?.code === 'ENOENT') return null;
+          throw err;
         });
+        const original = await stat();
+        if (original && !original.isFile()) throw new Error('Only regular files may be replaced.');
+        if (original && !overwrite) throw Object.assign(new Error('Remote file already exists.'), { code: 'EEXIST' });
+        // Exclusive creation protects new files. Never truncate the destination of a replacement.
+        const writePath = original ? path.posix.join(baseDir, '.dsh-upload-' + randomUUID()) : targetPath;
+        let opened = false;
+        try {
+          s.throwIfAborted();
+          const handle = await sftpCall(cb => sftp.open(writePath, 'wx', 0o600, cb));
+          opened = true;
+          try {
+            for (let start = 0; start < buf.length; start += 256 * 1024) {
+              s.throwIfAborted();
+              const length = Math.min(256 * 1024, buf.length - start);
+              await sftpCall(cb => sftp.write(handle, buf, start, length, start, cb));
+            }
+          } finally {
+            await sftpCall(cb => sftp.close(handle, cb));
+          }
+          s.throwIfAborted();
+          if (original) {
+            const latest = await stat();
+            if (!latest?.isFile() || latest.size !== original.size || latest.mtime !== original.mtime) {
+              throw new Error('Remote file changed. Refresh before replacing.');
+            }
+            await sftpCall(cb => sftp.chmod(writePath, original.mode & 0o777, cb));
+            s.throwIfAborted();
+            await sftpCall(cb => sftp.ext_openssh_rename(writePath, targetPath, cb));
+          }
+        } catch (err) {
+          if (opened && original) await sftpCall(cb => sftp.unlink(writePath, cb)).catch(() => {});
+          throw err;
+        }
         return { path: targetPath, size: buf.length };
       }));
     },
@@ -573,7 +615,7 @@ export function createEngine() {
     },
     async mkdir(remoteDir, name, signal) {
       if (!connected()) throw new Error(errors.denied);
-      if (!nonempty(name) || name === '.' || name === '..' || /[/\\\0]/.test(name)) {
+      if (!nonempty(name) || name.trim() === '.' || name.trim() === '..' || /[/\\\0]/.test(name)) {
         throw new Error('Invalid directory name.');
       }
       const transport = current.transport();
@@ -587,13 +629,13 @@ export function createEngine() {
     },
     async renamePath(remotePath, newName, signal) {
       if (!connected()) throw new Error(errors.denied);
-      if (!nonempty(remotePath) || !nonempty(newName) || newName === '.' || newName === '..' || /[/\\\0]/.test(newName)) {
+      if (!nonempty(remotePath) || !nonempty(newName) || newName.trim() === '.' || newName.trim() === '..' || /[/\\\0]/.test(newName)) {
         throw new Error('Invalid file or directory name.');
       }
       const transport = current.transport();
       if (!transport?.withSftp) throw new Error('SFTP unavailable.');
       return scoped(current, signal, (_, s) => transport.withSftp(s, async sftp => {
-        const absPath = await resolveRemoteTarget(sftp, remotePath);
+        const { full: absPath } = await remoteEntry(sftp, remotePath);
         const parentDir = path.posix.dirname(absPath);
         const targetPath = path.posix.join(parentDir, newName.trim());
         if (targetPath === absPath) return { path: targetPath };
@@ -607,8 +649,8 @@ export function createEngine() {
       const transport = current.transport();
       if (!transport?.withSftp) throw new Error('SFTP unavailable.');
       return scoped(current, signal, (_, s) => transport.withSftp(s, async sftp => {
-        const absPath = await resolveRemoteTarget(sftp, remotePath);
-        if (absPath === '/' || absPath === '.') throw new Error('Refusing to remove root directory.');
+        const { full: absPath, attrs } = await remoteEntry(sftp, remotePath);
+        if (entryKind(attrs) !== kind) throw new Error('Remote entry changed. Refresh the directory.');
         if (kind === 'dir') await sftpCall(cb => sftp.rmdir(absPath, cb));
         else await sftpCall(cb => sftp.unlink(absPath, cb));
         return { removed: absPath };

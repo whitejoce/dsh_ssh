@@ -91,3 +91,33 @@ test('every ui-primitives import exists in the installed DSH frontend bundle', t
   const missing = symbols.filter(s => !exported.has(s))
   assert.deepEqual(missing, [], `Unexported ui-primitives symbols in installed DSH: ${missing.join(', ')}`)
 })
+
+// Isolate pure helpers from the single-file bundle, without opening a DSH window.
+test('native terminal and clipboard command preserve the selected OpenSSH config path', () => {
+  const source = readFileSync(new URL('../src/client.js',import.meta.url), 'utf8')
+  const start = source.indexOf('function sshCommand(')
+  const end = source.indexOf('function canOpenSshTerminal(', start)
+  assert.ok(start >= 0 && end > start)
+  const command = vm.runInNewContext('(' + source.slice(start, end) + ')')
+  assert.equal(command('dev'), 'ssh dev')
+  assert.equal(command('dev', '/home/test/my config'), "ssh -F '/home/test/my config' dev")
+  assert.equal(command('dev', "C:\\User's SSH\\config"), "ssh -F 'C:\\User''s SSH\\config' dev")
+  assert.equal(command('-X'), '')
+})
+
+test('status tool summary distinguishes a successful offline query from a live host', () => {
+  const source = readFileSync(new URL('../src/client.js',import.meta.url), 'utf8')
+  const start = source.indexOf('function parseToolArgs(')
+  const end = source.indexOf('const SSH_RIGHT_KIND', start)
+  const h = (type, props, ...children) => ({type,props,children})
+  const view = vm.runInNewContext(source.slice(start, end) + '\nSshToolView', {
+    h, Fragment:'fragment', IconGaugeOutlineRegular:'gauge', DisclosureRow:'row',
+  })
+  const summary = data => {
+    const card = view({toolName:'ssh_status', phase:'result', t:k=>k,
+      useDisclosure:()=>({expanded:false}), block:{kind:'tool-result',content:[{type:'text',text:JSON.stringify(data)}]}})
+    return card.props.collapsedContent.children.find(child=>child?.props?.className==='sshTool-summary').props.title
+  }
+  assert.equal(summary({connected:false,host:''}), 'disconnected')
+  assert.equal(summary({host:'box', hosts:[{alias:'box',status:'connected'}]}), 'connected')
+})

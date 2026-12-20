@@ -606,9 +606,8 @@ body[data-ds-dark-theme] .sshDesk .topo-node.offline{opacity:.68}
 .dss-trigger[aria-expanded=true] .chev{transform:rotate(180deg)}
 .dss-portal{--ds-sep:var(--dsw-alias-border-l1,var(--dsw-alias-border-l3));--ds-muted:var(--dsw-alias-label-secondary);--ds-hover:var(--dsw-alias-interactive-bg-hover);--ds-accent:var(--dsw-alias-link);--ds-warn:var(--dsw-alias-state-error-primary);position:fixed;inset:auto;z-index:1100;font:inherit;font-size:13px;line-height:1.45;color:var(--dsw-alias-label-primary)}
 .dss-portal *{box-sizing:border-box;min-width:0}
-.dss-pane{max-height:var(--ds-height);border:0;box-shadow:var(--dsw-elevation-prominent,0 8px 28px rgba(0,0,0,.16));--dsw-elevation-stroke-color:var(--dsw-alias-border-l2);--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2);--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2);overflow-wrap:anywhere}
-.dss-pane:not(.dss-main){overflow-y:auto;overscroll-behavior:contain;padding:6px}
-.dss-main{display:flex;flex-direction:column;overflow:hidden}
+.dss-pane{display:flex;flex-direction:column;overflow:hidden;max-height:var(--ds-height);border:0;box-shadow:var(--dsw-elevation-prominent,0 8px 28px rgba(0,0,0,.16));--dsw-elevation-stroke-color:var(--dsw-alias-border-l2);--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2);--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2);overflow-wrap:anywhere}
+.dss-detail-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:6px}
 .dss-head{flex:none;padding:6px 6px 4px;border-bottom:0.5px solid var(--ds-sep);display:flex;flex-direction:column;gap:4px}
 .dss-search{width:100%!important;height:30px!important}.dss-search input{font-size:12px!important}
 .dss-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:4px 6px}
@@ -1332,6 +1331,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
               role: 'group', 'aria-label': t('swMore'),
               style: side ? { [side === 'left' ? 'right' : 'left']: 'calc(100% + 6px)', top: detailTop } : undefined,
             },
+            h('div', { className: 'dss-detail-scroll' },
             !side && rowBtn([h('span', { key: 'i', className: 'dss-lead' }, h(IconChevronLeftOutlineRegular, { size: 14 })), t('swBack')], back),
             info(
               line(h('strong', { className: 'dss-cut', title: preview }, preview),
@@ -1371,7 +1371,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
               h('span', { key: 'i', className: 'dss-lead' }, h(IconSettingsOutlineRegular, { size: 14 })),
               h('span', { key: 'l', className: 'dss-cut' }, t(connected ? 'hostDetails' : 'hostSettingsJump')),
               h('span', { key: 'e', className: 'dss-ext' }, h(IconRightUpOutlineRegular, { size: 13 })),
-            ], () => manage(preview, 'config')));
+            ], () => manage(preview, 'config'))));
           }
 
           const label = pending && op.alias ? op.alias : current || 'SSH';

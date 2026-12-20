@@ -36,21 +36,6 @@ $env:DSH_INSTALL_DIR = Join-Path $env:APPDATA 'npm/node_modules/@deepseek-ai/dsh
 node --test --test-skip-pattern='SSH vault round trip' test/*.test.mjs
 ```
 
-## 生成本地发布目录
-
-```powershell
-npm run release
-```
-
-[发布脚本](../scripts/release.mjs) 会**清空并重建** `dist/<version>/`，复制清单中的插件文件，改写包名、配置条目和客户端命名空间，并移除脚本字段。它不会发布到 npm 或自动安装插件。
-
-要验证发布产物，先移除同一配置下的源码链接，再从版本目录安装。只做源码开发时可以跳过这一步。
-
-```powershell
-$version = (Get-Content -Raw -Encoding utf8 package.json | ConvertFrom-Json).version
-dsh plugin --profile web add "./dist/$version"
-```
-
 ## 代码导航
 
 | 文件 | 职责 |

@@ -2,7 +2,7 @@
   "name": "@local/dsh-ssh",
   "version": "0.5.0",
   "private": true,
-  "description": "SSH host editor, Linux status and per-session SSH/SFTP tools for DeepSeek Harness",
+  "description": "Manage servers in natural language from DeepSeek Harness. Choose an SSH host per chat, run remote commands, transfer files over SFTP and view Linux metrics.",
   "type": "module",
   "main": "index.js",
   "exports": {

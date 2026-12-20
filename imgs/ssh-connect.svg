@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="460" viewBox="0 0 1160 460" role="img" aria-label="添加主机与选择对话目标示意图">
+<g font-family="Segoe UI, PingFang SC, Microsoft YaHei, Noto Sans CJK SC, sans-serif">
+<rect x="0" y="0" width="1160" height="460" rx="20" fill="#f3f5fa" stroke="none"/>
+<rect x="20" y="20" width="630" height="420" rx="15" fill="#ffffff" stroke="#d9e0eb"/>
+<rect x="670" y="20" width="470" height="420" rx="15" fill="#ffffff" stroke="#d9e0eb"/>
+<text x="48" y="63" font-size="23" fill="#222f46" font-weight="650" text-anchor="start">02   新建主机</text>
+<text x="698" y="63" font-size="23" fill="#222f46" font-weight="650" text-anchor="start">03   在对话中选择主机</text>
+<rect x="20" y="86" width="630" height="1" rx="0" fill="#d9e0eb" stroke="none"/>
+<rect x="670" y="86" width="470" height="1" rx="0" fill="#d9e0eb" stroke="none"/>
+<text x="48" y="127" font-size="17" fill="#52637d" font-weight="400" text-anchor="start">连接方式</text>
+<rect x="48" y="137" width="140" height="43" rx="8" fill="#ffffff" stroke="#d9e0eb"/>
+<text x="61" y="166" font-size="19" fill="#222f46" font-weight="400" text-anchor="start">直连       ⌄</text>
+<text x="202" y="127" font-size="17" fill="#52637d" font-weight="400" text-anchor="start">主机地址</text>
+<rect x="202" y="137" width="280" height="43" rx="8" fill="#ffffff" stroke="#d9e0eb"/>
+<text x="215" y="166" font-size="19" fill="#222f46" font-weight="400" text-anchor="start">192.0.2.18</text>
+<text x="496" y="127" font-size="17" fill="#52637d" font-weight="400" text-anchor="start">端口</text>
+<rect x="496" y="137" width="124" height="43" rx="8" fill="#ffffff" stroke="#d9e0eb"/>
+<text x="509" y="166" font-size="19" fill="#222f46" font-weight="400" text-anchor="start">22</text>
+<text x="48" y="222" font-size="17" fill="#52637d" font-weight="400" text-anchor="start">别名</text>
+<rect x="48" y="232" width="278" height="43" rx="8" fill="#ffffff" stroke="#d9e0eb"/>
+<text x="61" y="261" font-size="19" fill="#222f46" font-weight="400" text-anchor="start">atlas</text>
+<text x="342" y="222" font-size="17" fill="#52637d" font-weight="400" text-anchor="start">用户名</text>
+<rect x="342" y="232" width="278" height="43" rx="8" fill="#ffffff" stroke="#d9e0eb"/>
+<text x="355" y="261" font-size="19" fill="#222f46" font-weight="400" text-anchor="start">dev</text>
+<text x="48" y="316" font-size="17" fill="#52637d" font-weight="400" text-anchor="start">密钥路径</text>
+<rect x="48" y="326" width="572" height="43" rx="8" fill="#ffffff" stroke="#d9e0eb"/>
+<text x="61" y="355" font-size="19" fill="#222f46" font-weight="400" text-anchor="start">~/.ssh/id_ed25519</text>
+<rect x="494" y="385" width="126" height="38" rx="9" fill="#3062d7" stroke="none"/>
+<text x="557" y="411" font-size="17" fill="#fff" font-weight="550" text-anchor="middle">预览更改</text>
+<rect x="698" y="106" width="414" height="235" rx="13" fill="#ffffff" stroke="#d9e0eb"/>
+<text x="724" y="143" font-size="19" fill="#222f46" font-weight="400" text-anchor="start">本地</text>
+<rect x="714" y="160" width="382" height="1" rx="0" fill="#d9e0eb" stroke="none"/>
+<text x="719" y="190" font-size="16" fill="#52637d" font-weight="400" text-anchor="start">已置顶</text>
+<rect x="710" y="202" width="390" height="52" rx="9" fill="#e8efff" stroke="none"/>
+<circle cx="729" cy="228" r="6" fill="#14835e"/>
+<text x="749" y="235" font-size="21" fill="#222f46" font-weight="600" text-anchor="start">atlas</text>
+<text x="1000" y="235" font-size="21" fill="#285cd1" font-weight="400" text-anchor="start">✓     ★     ›</text>
+<circle cx="729" cy="280" r="6" fill="#52637d"/>
+<text x="749" y="287" font-size="20" fill="#222f46" font-weight="400" text-anchor="start">studio</text>
+<text x="1059" y="288" font-size="22" fill="#52637d" font-weight="400" text-anchor="start">›</text>
+<rect x="714" y="301" width="382" height="1" rx="0" fill="#d9e0eb" stroke="none"/>
+<text x="722" y="328" font-size="17" fill="#285cd1" font-weight="400" text-anchor="start">管理 SSH 主机</text>
+<rect x="698" y="359" width="414" height="61" rx="13" fill="#f4f6fa" stroke="none"/>
+<text x="719" y="397" font-size="18" fill="#52637d" font-weight="400" text-anchor="start">＋    标准模式</text>
+<rect x="866" y="370" width="126" height="39" rx="9" fill="#ffffff" stroke="#d9e0eb"/>
+<circle cx="885" cy="390" r="6" fill="#14835e"/>
+<text x="899" y="396" font-size="18" fill="#285cd1" font-weight="600" text-anchor="start">atlas   ⌄</text>
+<text x="1075" y="397" font-size="22" fill="#285cd1" font-weight="400" text-anchor="start">↑</text>
+</g></svg>

@@ -1,1 +1,1 @@
-{"meta":{"title":"SSH 主机","description":"在侧栏管理 OpenSSH 主机、测试连接和保存已验证的 Windows 凭据。在会话输入框旁切换 SSH 目标、查看 Linux 指标并授权远程命令和 SFTP。"}}
+{"meta":{"title":"SSH 主机","description":"在 DeepSeek Harness 对话中用自然语言管理服务器。为每个对话选择 SSH 主机、执行远程命令、通过 SFTP 传输文件、查看 Linux 状态。"}}

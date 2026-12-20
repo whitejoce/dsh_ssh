@@ -1,117 +1,73 @@
-# DSH 原生SSH连接
-> `Pi Agent `实现 请看我的 [pi-extensions](https://github.com/whitejoce/pi-extensions) !
+# DSH SSH
 
-DeepSeek Harness (DSH) 的 SSH 主机管理、连接池复用与会话级 SSH/SFTP 工具插件。
+**用一句话，管理你的服务器。**
 
-## 效果预览
+在 DeepSeek Harness 的对话里选好 SSH 主机，用自然语言告诉 AI 你想做什么。AI 可以通过 SSH 运行命令、通过 SFTP 传输文件。你可以在对话里核对命令和输出，在右侧查看远程文件和 Linux 状态。
 
-以下为旧版对话界面截图。适配 DSH 0.3 后，主机摘要已移到会话面板，文件浏览器可在右侧「远程 SSH」标签页打开。
+[快速开始](#快速开始) · [权限与安全](#权限与安全) · [自定义监控](docs/monitoring.md) · [开发文档](docs/development.md)
 
-| 浅色主题（Light Theme） | 深色主题（Dark Theme） |
-| :---: | :---: |
-| ![DSH SSH 浅色主题预览](imgs/demo-light.png) | ![DSH SSH 深色主题预览](imgs/demo-dark.png) |
+![左侧对话显示 SSH 命令及输出，右侧主机概览显示同一台服务器的资源占用与连接信息](imgs/ssh-overview.svg)
 
-## 核心特性
+*文中的界面均为示意图，主机和数据为模拟值。*
 
-- **多入口管理与交互**：
-  - **SSH 主机管理台**：支持「拓扑图 / 主机表格」「Tabby 风格分标签列表（通用 / Agent 与隔离 / 机器状态 / 远程文件）」「带语法高亮与字段注释的只读配置文件视图」。
-  - **对话内快捷交互**：输入框可切换主机、置顶常用目标、查看最近使用的主机或返回本地。会话面板的 SSH 主机卡片默认展开，可查看实际连接地址、默认目录、连接模式和指标。右侧面板默认打开「远程文件」，切换到「主机概览」可查看运行状态、自定义指标和可折叠的连接信息。两个标签页顶部均可复制地址、打开终端或进入主机设置。
-- **连接池与会话隔离**：
-  - 支持 `shared`（多会话复用底层连接，通过 `ScopedOutputStore` 隔离各会话输出缓存与单轮预算）与 `isolated`（会话独占连接）模式，支持空闲自动回收（`standbyIdleMin`）。
-  - 只有开启 `autoConnect` 的主机才会列入 Agent 可自主连接的清单。管理台连接不会自动授权给对话 Agent。管理 RPC 仅向 Owner 开放。
-- **SFTP 与主机监控**：
-  - 管理台和右侧面板共用文件浏览器，支持文本预览、下载、拖拽多文件上传、新建目录、重命名和删除。右键或使用文件行的「•••」菜单操作。每页最多 500 条，搜索筛选当前页。浏览器上传、下载单文件上限均为 8 MiB。
-  - 采集 Linux CPU、内存、磁盘、负载、运行时间与延迟，显示活跃通道。概览表只展示最近 90 秒的缓存指标，未采样或过期时显示「—」。
-- **自定义 SSH 配置路径与 DSH 原生能力复用**：
-  - 支持指定自定义 SSH 配置文件或目录（自动拼接 `config`），策略文件独立持久化在 `~/.ssh/dsh-ssh.json`。
-  - 复用 DSH 原生 `Menu`、`Modal`、`DisclosureRow`、`TerminalBlock`、`SegmentedTabs`、`Switch`、`Tag`、`StateDot` 组件，以及 `open-in-app`、`openWorkspacePath`、`directoryPicker`、`sandboxPolicy`、`approval` 服务，完整适配 Light / Dark 双主题。
+- **每个对话单独选主机。** 输入框下方显示当前目标。切换对话时，各自的选择互不影响，选「本地」即可退出远程模式。
+- **沿用已有的 SSH 配置。** 直接选择 OpenSSH 别名，支持私钥、密码和跳板机。多条对话可以复用连接，也可以为每条对话独立连接。
+- **随时自己接手。** 在主机卡片点「远程文件」即可预览文本、拖入文件上传，切到「主机概览」查看 CPU、内存、磁盘和负载。需要手动操作时可点「打开终端」。
 
-## 连接与文件操作
+## 快速开始
 
-- 修改 SSH 配置、切换配置路径或修改 Include 文件后，旧连接会保留，界面提示配置已变化。配置版本按整份文件及其 Include 计算，编辑其他主机也可能触发提示。请核对实际地址和新配置，在用到该主机的会话中重新连接，再执行远程命令或文件操作。管理台重新连接不会替换其他会话的连接。
-- 右侧文件面板跟随当前会话，打开时使用主机默认目录，未设置时从远端用户主目录开始。目录翻页期间若内容变化，可刷新后重新定位。
-- 删除或重命名符号链接只操作链接本身。预览、下载会跟随链接。删除文件或空目录无法撤销，确认前请核对主机和完整路径。
-- 浏览器上传新文件采用排他创建。覆盖已有普通文件时先写入同目录临时文件，再使用 OpenSSH 的 `posix-rename@openssh.com` 扩展替换。服务器不支持该扩展或不允许在父目录创建文件时，覆盖会失败。替换会保留普通读写执行权限位，所有者、ACL 和扩展属性可能变化。连接异常中断时，可能留下未完成的新文件或临时文件。
+准备好可以运行 `dsh web` 的 DeepSeek Harness（DSH）和一台能通过 SSH 登录的服务器。以下操作都在**运行 DSH 的电脑**上完成。
 
-## 自定义监控
+### 1. 安装插件
 
-在主机的「机器状态」页展开「自定义采集指标 (JSON)」，选择「仅此主机」或「全局默认」。原有全局配置继续生效。单台主机保存自己的 JSON 后会替代全局列表，保存 `[]` 可停用该主机的自定义指标。「恢复使用全局指标」会移除该主机的覆盖配置。
-
-```json
-[
-  { "key": "kernel", "label": "内核版本", "command": "uname -r" }
-]
-```
-
-每个列表最多 8 项。界面采样时会自动在远端运行这些命令，请只填写可信的只读命令。Agent 的 `ssh_status` 只采集内置指标。
-
-## 目录结构
-
-```text
-dsh_ssh/
-├── package.json            # DSH Bundle 清单（dsh.bundle / dsh.client / engines.dsh）
-├── cordis.patch.yml        # DSH Bundle 配置层补丁
-├── index.js                # Bundle Host 入口（暴露 sshDesk/call 与 sshDesk/manage）
-├── icon.svg                # 插件图标
-├── src/
-│   ├── client.js           # DSH 前端 UI（管理台、切换器、会话面板、右侧栏、工具卡片）
-│   ├── desk.mjs            # 连接池、会话绑定、Agent 工具与管理 RPC、SFTP 与原生服务集成
-│   ├── engine.mjs          # SSH 引擎封装与会话级输出隔离
-│   ├── auth.mjs            # 交互式认证事务
-│   ├── vault.mjs           # 凭据保管库
-│   ├── config.mjs          # OpenSSH 配置安全读写（带备份）
-│   ├── policy.mjs          # ~/.ssh/dsh-ssh.json 策略、自定义路径与自定义指标
-│   └── core/               # 独立运行的 SSH/SFTP 核心运行时
-├── locale/                 # 中英文国际化文案（en.json / zh.json）
-├── test/                   # 单元测试与集成测试（*.test.mjs）
-├── scripts/
-│   ├── release.mjs         # 生成本地隔离发布目录 dist/<version>/
-│   └── build-core.mjs      # （可选）从上游 pi_ssh 重新转译 src/core/
-└── imgs/                   # README 演示截图（不随插件打包）
-```
-
-## 安装与使用
-
-### 方式一：直接从 GitHub 安装（推荐）
-
-本插件为纯 ESM JS 实现，无需安装期构建脚本与 `allowBuilds` 授权，可直接通过 `dsh plugin` 安装到指定 Profile：
+如果 DSH 正在运行，先在启动它的终端按 `Ctrl+C` 停止。依次执行下面两条命令，安装插件并启动网页端。
 
 ```sh
-# 安装到 web profile（可追加 #<commit-sha> 锁定版本）
 dsh plugin --profile web add github:whitejoce/dsh_ssh
-
-# 验证配置层是否生效
-dsh --profile web --dump-config
-
-# 启动 DSH
-dsh --profile web
+dsh web
 ```
 
-卸载插件：
+刷新 DSH 页面，左侧出现 **SSH 主机** 就表示加载成功。`web` 是这次安装使用的配置名称。如果平时使用其他配置，请把插件装到对应的配置下。已经链接本地源码的用户可以直接跳到下一步。
+
+### 2. 添加主机
+
+点左侧 **SSH 主机**。如果列表里已经有你在 `~/.ssh/config` 中配置的主机，可以直接去第 3 步。
+
+否则点 **新建主机**，选择「直连」，按下表填写，再点 **预览更改 → 确认保存**。
+
+| 字段 | 填写内容 |
+| --- | --- |
+| 别名 | 给主机取一个方便辨认的名字，如 `atlas` |
+| 主机地址 | 服务器的 IP 地址或域名，请换成自己的地址 |
+| 用户名 | 登录服务器的账号 |
+| 端口 | 默认是 `22`，服务器改过端口就填实际值 |
+| 密钥路径 | 使用私钥时填本机私钥文件路径。用密码登录时留空 |
+
+![左图为新建主机表单，右图为从对话输入框下方选择 atlas 的位置](imgs/ssh-connect.svg)
+
+### 3. 在对话里选择主机
+
+1. 回到对话，点输入框下方的 **SSH**，选择刚才的主机。
+2. 首次连接时，向管理员核对服务器指纹，一致后再确认。需要密码或私钥口令时，在认证窗口填写，**不要发到对话里**。
+3. 看到绿色状态点和主机别名后，就可以直接用自然语言描述任务了。出现审批提示时，核对目标主机、命令和文件路径后再决定是否允许。
+
+## 权限与安全
+
+- 在管理台连接主机不会自动授权给对话。默认由你选择目标，只有在「Agent 与隔离」中开启「允许 Agent 自主连接」后，AI 才能自主连接该主机。
+- 只有插件的 SSH 和 SFTP 工具访问远端。DSH 的普通 Shell 和文件工具仍在本地执行。
+- DSH 的权限模式决定是否需要审批。「完全权限」下操作可能直接执行。建议使用权限受限的远端账号，并注意命令输出和文件内容可能进入模型上下文。
+- 需要输入凭据时，请通过 HTTPS 或本机回环地址访问 DSH。更改 SSH 配置后，如果看到配置变化提示，请核对地址并在对应对话中重新连接。
+
+## 卸载
 
 ```sh
 dsh plugin --profile web remove @local/dsh-ssh
 ```
 
-### 方式二：本地源码开发与链接
+重启 DSH 并刷新页面后生效。
 
-```powershell
-# 1. 安装依赖（ssh2）
-npm ci
+## 更多资料
 
-# 2. 直接链接源码目录，或生成隔离发布目录 dist/<version>/
-npm run release
-dsh plugin --profile web add ./dist/0.5.0
-```
-
-> 仅修改 `src/client.js` 后运行 `npm run release` 并强制刷新浏览器（`Ctrl+Shift+R`）即可生效；修改 Host 侧 `.mjs` 后需重启 DSH 或在插件页开关重载。
-
-## 开发与测试
-
-```powershell
-# 运行单元与集成测试（包含系统凭据管理器临时凭据读写）
-npm test
-
-# （可选）从上游 ../pi_ssh 重新同步转译 src/core/
-npm run build:core
-```
+- [自定义监控](docs/monitoring.md) · 添加指标、设置单台主机的覆盖规则
+- [开发文档](docs/development.md) · 本地安装、测试、发布和实现细节
+- [Pi Agent 版本](https://github.com/whitejoce/pi-extensions) · [MIT 许可证](LICENSE)

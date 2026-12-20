@@ -2,13 +2,13 @@ window.__ModuleLoader__.load({
   id: '@local/dsh-ssh',
   factory(require) {
     const {
-      createElement: h, Fragment, useState, useRef, useLayoutEffect, useEffect, useCallback, useSyncExternalStore,
+      createElement: h, Fragment, Component, useState, useRef, useLayoutEffect, useEffect, useCallback, useSyncExternalStore,
     } = require('react');
     const { createPortal } = require('react-dom');
     const ui = require('@deepseek-ai/dsh-client-ui-primitives');
     const {
       Button, Input, Checkbox, Switch, StateDot, Tag, Menu, MenuSurface, SegmentedTabs, Modal, useDismissOnOutsidePointer,
-      DisclosureRow, TerminalBlock, ReadBlock, FileTypeIcon, TextShimmer,
+      DisclosureRow, TerminalBlock, ReadBlock, CodeBlock, languageForPath, FileTypeIcon, TextShimmer,
       IconSearchOutlineRegular, IconEyeOutlineRegular, IconEyeOffOutlineRegular,
       IconChevronDownOutlineRegular, IconChevronRightOutlineRegular, IconChevronLeftOutlineRegular,
       IconCheckOutlineRegular, IconCloseOutlineRegular, IconPlusOutlineRegular, IconRefreshOutlineRegular,
@@ -34,6 +34,13 @@ window.__ModuleLoader__.load({
     const fields = ['Host', 'HostName', 'Port', 'User', 'IdentityFile', 'ProxyJump'];
     const hints = ['dev', 'dev.example.org', '22', 'ubuntu', '~/.ssh/id_ed25519', 'bastion'];
     const messages = {
+      hostSummary: ['主机概览', 'Host overview'], runtimeStats: ['运行状态', 'System status'],
+      extraStats: ['自定义指标', 'Custom metrics'], connectionInfo: ['连接信息', 'Connection details'],
+      commandTime: ['命令延迟', 'Command latency'], architecture: ['系统架构', 'Architecture'], kernelVersion: ['内核版本', 'Kernel'],
+      justUpdated: ['刚刚更新', 'Just updated'], secondsAgo: [' 秒前更新', 's ago'],
+      lineWrap: ['自动换行', 'Wrap lines'], noLineWrap: ['取消换行', 'Unwrap lines'],
+      emptyFile: ['空文件', 'Empty file'], clipboardError: ['复制失败', 'Copy failed'],
+      backToFiles: ['返回列表', 'Back to files'], editPath: ['输入路径', 'Edit path'], linesCount: ['行', 'lines'],
       staleConfig: ['SSH 配置已变化，请核对地址并重新连接。', 'SSH configuration changed. Check the address and reconnect.'],
       activeTarget: ['实际连接', 'Live target'], configuredTarget: ['当前配置', 'Configured target'],
       fileActions: ['文件操作', 'File actions'], searchFiles: ['筛选当前页', 'Filter this page'],
@@ -528,30 +535,52 @@ body[data-ds-dark-theme] .sshDesk .topo-node.offline{opacity:.68}
 .sshDesk .legend-line.isolated{border-top-style:dashed;border-top-color:var(--accent)}
 .sshDesk .legend-line.standby{border-top-color:var(--sub)}
 .sshDesk .legend-line.offline{border-top-style:dashed;border-top-color:var(--sub);opacity:.6}
-.sshDesk .sftp-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sshDesk .sftp-bar{display:flex;align-items:center;gap:4px;min-width:0}
 .sshDesk .sftp-path{flex:1 1 100px;min-width:0}
-.sshDesk .sftp-drop{container:remote-files / inline-size}
+.sshDesk .sftp-crumbs{display:flex;align-items:center;gap:1px;flex:1 1 0;min-width:0;overflow-x:auto;scrollbar-width:none;height:30px;padding:0 6px;border-radius:var(--dsw-radius-sm,6px);border:0.5px solid var(--edge);background:var(--surface-sub);font:12px/1 var(--mono)}
+.sshDesk .sftp-crumbs::-webkit-scrollbar{display:none}
+.sshDesk .sftp-crumb{border:0;background:transparent;color:var(--sub);font:inherit;padding:4px 5px;border-radius:4px;cursor:pointer;white-space:nowrap;flex:none}
+.sshDesk .sftp-crumb:hover{background:var(--hover);color:var(--dsw-alias-label-primary)}
+.sshDesk .sftp-crumb.is-cur{color:var(--dsw-alias-label-primary);font-weight:500}
+.sshDesk .sftp-crumb-sep{color:var(--sub);opacity:.45;user-select:none;flex:none;font-size:11px}
+.sshDesk .sftp-filter-row{display:flex;align-items:center;gap:6px;min-width:0}
+.sshDesk .sftp-filter-row>:first-child{flex:1;min-width:0}
+.sshDesk .sftp-drop{container:remote-files / inline-size;position:relative;display:flex;flex-direction:column;overflow:hidden}
 .sshDesk .sftp-drop button.sftp-name,.sshDesk .file-more{color:inherit;cursor:pointer;border:none;background:transparent;padding:4px 0;text-align:start}
 .sshDesk .file-more{width:28px;text-align:center;font-size:10px;color:var(--sub);border-radius:6px}
 .sshDesk .file-more:hover{background:var(--hover);color:var(--accent)}
 .sshDesk .sftp-drop button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
-.sshDesk .sftp-drop .card-body{padding:10px 12px;gap:8px}
+.sshDesk .sftp-drop .card-body{padding:8px 10px;gap:6px;flex:none;border-bottom:0.5px solid var(--edge)}
 .sshDesk .sftp-drop .sftp-row{flex:none}
-.sshDesk .sftp-drop .sftp-preview{min-width:0}
 .sshDesk .sftp-drop{transition:border-color 120ms ease,background 120ms ease}
-.sshDesk .sftp-drop.over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--dsw-alias-bg-layer-1))}
-.sshDesk .sftp-list{display:flex;flex-direction:column;max-height:420px;overflow:auto;transition:opacity 120ms ease}
+.sshDesk .sftp-drop.over{border-color:var(--accent)}
+.sshDesk .sftp-drop-overlay{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:16px;text-align:center;pointer-events:none;background:color-mix(in srgb,var(--dsw-alias-bg-layer-1) 86%,transparent);backdrop-filter:blur(2px);color:var(--accent);font-size:12.5px;font-weight:500;border:1.5px dashed var(--accent);border-radius:inherit}
+.sshDesk .sftp-split{display:flex;flex-direction:column;flex:1 1 0;min-height:0;overflow:hidden}
+.sshDesk .sftp-list-pane{display:flex;flex-direction:column;flex:1 1 0;min-height:0;min-width:0;overflow:hidden}
+.sshDesk .sftp-list{display:flex;flex-direction:column;flex:1 1 0;min-height:0;max-height:460px;overflow:auto;transition:opacity 120ms ease}
 .sshDesk .sftp-list.is-loading{opacity:.54;pointer-events:none}
 .sshDesk .sftp-row{display:grid;grid-template-columns:20px minmax(0,1fr) 82px 132px auto;align-items:center;gap:10px;padding:7px 12px;border-bottom:0.5px solid var(--edge);font-size:12.5px}
 .sshDesk .sftp-row:last-child{border-bottom:0}
 .sshDesk .sftp-row.dir,.sshDesk .sftp-row.file-clickable{cursor:pointer}
 .sshDesk .sftp-row.dir:hover,.sshDesk .sftp-row.file-clickable:hover{background:var(--hover)}
+.sshDesk .sftp-row.is-active{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.sshDesk .sftp-viewer{display:flex;flex-direction:column;flex:1 1 0;min-height:0;min-width:0;overflow:hidden;background:var(--dsw-alias-bg-layer-1,transparent)}
+.sshDesk .sftp-viewer-head{display:flex;align-items:center;gap:6px;padding:6px 10px;border-bottom:0.5px solid var(--edge);flex:none;min-height:38px}
+.sshDesk .sftp-viewer-title{display:flex;align-items:center;gap:6px;min-width:0;flex:1}
+.sshDesk .sftp-viewer-name{font:500 12.5px/1.3 var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sshDesk .sftp-viewer-meta{font-size:11px;color:var(--sub);white-space:nowrap;font-variant-numeric:tabular-nums;flex:none}
+.sshDesk .sftp-viewer-actions{display:flex;align-items:center;gap:2px;flex:none}
+.sshDesk .sftp-viewer-actions .is-on{color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.sshDesk .sftp-viewer-body{flex:1 1 0;min-height:0;overflow:auto;background:var(--dsw-alias-markdown-code-block,var(--surface-sub))}
+.sshDesk .sftp-viewer-body>*{margin:0!important;border:0!important;border-radius:0!important;background:transparent!important}
+.sshDesk .sftp-viewer-body .sftp-plain{padding:10px 12px}
+.sshDesk .sftp-viewer-body.is-wrap pre,.sshDesk .sftp-viewer-body.is-wrap code{white-space:pre-wrap!important;overflow-wrap:anywhere!important;word-break:break-word}
+.sshDesk .sftp-drop.has-preview .sftp-list-pane{display:none}
+.sshDesk .sftp-viewer-close{display:none}
+@container remote-files (min-width:820px){.sshDesk .sftp-drop:not(.is-compact).has-preview .sftp-split{display:grid;grid-template-columns:minmax(280px,42%) minmax(0,1fr);height:520px}.sshDesk .sftp-drop:not(.is-compact).has-preview .sftp-list-pane{display:flex;border-right:0.5px solid var(--edge)}.sshDesk .sftp-drop:not(.is-compact).has-preview .sftp-list{max-height:none}.sshDesk .sftp-drop:not(.is-compact).has-preview .sftp-viewer-back{display:none}.sshDesk .sftp-drop:not(.is-compact).has-preview .sftp-viewer-close{display:inline-flex}}
+.sshDesk .sftp-drop:not(.is-compact).has-preview .sftp-viewer{min-height:420px;max-height:560px}
 @container remote-files (max-width:540px){.sshDesk .sftp-drop .sftp-row{grid-template-columns:16px minmax(0,1fr) 60px 28px;gap:6px;padding:5px 9px}.sshDesk .sftp-drop .file-date{display:none}.sshDesk .sftp-drop .card-head{padding:8px 10px;gap:4px}}
 @container remote-files (max-width:270px){.sshDesk .sftp-drop .sftp-row{grid-template-columns:16px minmax(0,1fr) 28px}.sshDesk .sftp-drop .sftp-meta{display:none}}
-.sshDesk .sftp-preview{margin:10px 12px 12px;border:0.5px solid var(--dsw-alias-border-l2,var(--edge));border-radius:var(--dsw-radius-md,8px);overflow:hidden;background:var(--surface-sub)}
-.sshDesk .sftp-preview-head{display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:0.5px solid var(--edge);font-size:12px}
-.sshDesk .sftp-preview-path{font-family:var(--mono);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
-.sshDesk .sftp-preview-body{max-height:360px;overflow:auto;padding:8px 10px}
 .sshDesk .sftp-name{font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sshDesk .sftp-meta{font-size:11.5px;color:var(--sub);font-variant-numeric:tabular-nums;text-align:right}
 .sshDesk .policy-divider{border-top:0.5px solid var(--edge);margin:2px 0}
@@ -679,18 +708,41 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
 .dss-pop-chip.high b{color:var(--dsw-alias-state-error-primary,#ef4444)}
 .dss-pop-sep{width:1px;height:10px;background:var(--dsw-alias-border-l2,rgba(128,128,128,.28));flex:none}
 .sshDesk.sshRightPane{display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidden;background:var(--dsw-alias-bg-base,transparent)}
-.sshRightPane .rp-head{display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:0.5px solid var(--edge);flex:none}
-.sshRightPane .rp-body{flex:1 1 auto;min-height:0;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:12px}
-.sshRightPane .rp-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.sshRightPane .rp-metric-box{padding:7px 8px;border-radius:8px;background:var(--surface-sub);border:0.5px solid var(--edge);display:flex;flex-direction:column;gap:4px}
-.sshRightPane .rp-metric-top{display:flex;align-items:baseline;justify-content:space-between;font-size:11px;color:var(--sub)}
-.sshRightPane .rp-metric-top b{font-size:13px;color:var(--dsw-alias-label-primary);font-variant-numeric:tabular-nums}
+.sshDesk .sftp-plain{margin:0;white-space:pre;overflow:auto;font:12px/1.6 var(--mono);user-select:text}
+.sshDesk.sshRightPane{container:ssh-right / inline-size}
+.sshRightPane .rp-head{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 16px;border-bottom:1px solid var(--edge);flex:none}
+.sshRightPane .rp-address{font:12px var(--mono);border:0;background:none;text-align:left;color:var(--sub);cursor:pointer;max-width:55%;padding:2px}
+.sshRightPane .rp-address:hover{color:var(--accent)}
+.sshRightPane .rp-body{flex:1;min-height:0;overflow:auto;padding:14px 16px;display:flex;flex-direction:column;gap:16px}
+.sshRightPane .rp-overview{display:grid;gap:22px;font-variant-numeric:tabular-nums}
+.sshRightPane .rp-section{display:grid;gap:10px;min-width:0}
+.sshRightPane .rp-heading{display:flex;align-items:center;gap:8px;min-height:28px}
+.sshRightPane .rp-heading strong,.sshRightPane summary{font-weight:600;font-size:13px}
+.sshRightPane .rp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.sshRightPane .rp-tile{min-width:0;display:flex;flex-direction:column;gap:6px;overflow-wrap:anywhere}
+.sshRightPane .rp-tile small{font-size:12px;color:var(--sub)}
+.sshRightPane .rp-tile b{font-size:14px;font-weight:550;white-space:pre-wrap;user-select:text}
+.sshRightPane .rp-resources .rp-tile,.sshRightPane .rp-extras .rp-tile{padding:14px;border:1px solid var(--edge);border-radius:11px;background:var(--surface-sub)}
+.sshRightPane .rp-resources b{font-size:23px;line-height:1.25;font-weight:600}
+.sshRightPane .rp-facts{gap:18px 12px;padding:10px 15px 0}
+.sshRightPane .rp-extras b{margin-top:auto;font-size:16px}
+.sshRightPane .rp-wide{grid-column:1/-1}
+.sshRightPane .rp-extras .rp-good{color:var(--ok-text)}
+.sshRightPane .rp-extras .rp-bad{color:var(--bad)}
+.sshRightPane .rp-extras .rp-warn{color:var(--warn-text)}
+.sshRightPane .rp-extras .rp-quiet{color:var(--sub)}
+.sshRightPane summary{cursor:pointer;padding:6px 0}
+.sshRightPane .rp-connection{padding:14px;border-radius:10px;border:1px solid var(--edge);margin-top:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.sshRightPane .rp-command{display:flex;align-items:center;gap:8px;border-top:1px solid var(--edge);padding-top:10px}
+.sshRightPane .rp-command code{flex:1;overflow-wrap:anywhere;user-select:text}
+@container ssh-right (max-width:759px){.sshRightPane :is(.rp-facts,.rp-extras){grid-template-columns:repeat(2,minmax(0,1fr))}.sshRightPane .rp-grid{gap:10px}.sshRightPane .rp-facts{padding:6px 4px;row-gap:16px}}
+@container ssh-right (max-width:519px){.sshRightPane .rp-address{order:3;flex-basis:100%;max-width:100%}.sshRightPane .rp-body{padding:12px}.sshRightPane .rp-connection{grid-template-columns:1fr}.sshRightPane .rp-resources .rp-tile{padding:9px}.sshRightPane .rp-resources b{font-size:19px}.sshRightPane .rp-resources small{font-size:11px}}
+@container ssh-right (max-width:359px){.sshRightPane .rp-grid{grid-template-columns:1fr}.sshRightPane .rp-resources .rp-tile{display:grid;grid-template-columns:1fr auto;align-items:center}.sshRightPane .rp-resources :is(.gauge-bar,small:last-child){grid-column:1/-1}}
 .sshRightPane .sftp-row{font-size:12px}
-.sshRightPane .rp-tab{display:flex;flex-direction:column;gap:12px;flex:1;min-width:0}
+.sshRightPane .rp-tab{display:flex;flex-direction:column;gap:10px;flex:1;min-width:0;min-height:0}
 .sshRightPane .rp-tab>.desk-card{flex:none;overflow-wrap:anywhere}
-.sshRightPane .rp-tab>.sftp-drop{display:flex;flex-direction:column;min-height:300px;flex:1 0 auto}
-.sshRightPane .sftp-drop .sftp-list{flex:1;max-height:none;min-height:100px}
-.sshRightPane .sftp-preview-body{max-height:240px}
+.sshRightPane .rp-tab>.sftp-drop{display:flex;flex-direction:column;min-height:280px;flex:1 1 0;overflow:hidden}
+.sshRightPane .sftp-drop .sftp-list{flex:1 1 0;max-height:none;min-height:0}
 .dss-group{font-size:11px;font-weight:500;padding:7px 9px 4px;color:var(--ds-muted)}
 .dss-host-text{display:grid;flex:1;min-width:0;gap:1px}
 .dss-host-text small,.dss-host-main small{font-size:11px;color:var(--ds-muted)}
@@ -1791,10 +1843,36 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
           return [username, hostname].filter(Boolean).join('@') + (port ? ':' + port : '');
         }
 
+        class PreviewBoundary extends Component {
+          state = { failed: false };
+          static getDerivedStateFromError() { return { failed: true }; }
+          render() {
+            return this.state.failed ? h('pre', { className: 'sftp-plain' }, this.props.text) : this.props.children;
+          }
+        }
+
+        function FilePreview({ text, name, wrap = false, t }) {
+          if (!text) return h('small', { className: 'sftp-plain' }, t('emptyFile'));
+          // Avoid tokenizing oversized or minified files.
+          if (!CodeBlock || text.length > 65536 || (text.match(/\n/g)?.length || 0) > 1000) {
+            return h('pre', { className: 'sftp-plain' }, text);
+          }
+          const raw = text.split(/\r?\n/);
+          if (raw.some(line => line.length > 4096)) return h('pre', { className: 'sftp-plain' }, text);
+          const lang = typeof languageForPath === 'function' ? languageForPath(name || '') : undefined;
+          return h(CodeBlock, {
+            code: text, lang, lineNumbers: true, showHeader: false, wrap: !!wrap,
+            copyLabel: t('toolCopy'), copiedLabel: t('copied'),
+          });
+        }
+
         function FileBrowser({ entry, agentId, scope, t, compact = false }) {
           const { alias, connectionId } = entry;
           const [dir, setDir] = useState({ path: '', input: '', entries: [], offset: 0 });
           const [sftpPreview, setPreview] = useState(null);
+          const [editingPath, setEditingPath] = useState(false);
+          const [wrap, setWrap] = useState(false);
+          const [copiedPreview, setCopiedPreview] = useState(false);
           const [busy, setBusy] = useState('list'), [error, setError] = useState(''), [notice, setNotice] = useState('');
           const [menu, setMenu] = useState(null), [filter, setFilter] = useState('');
           const [over, setOver] = useState(false);
@@ -1818,13 +1896,24 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             if (!valid() || data.connectionId !== connectionId) return;
             if (!data.entries.length && offset) return list(valid, path, 0);
             setDir({ ...data, input: data.path });
-            setPreview(null); setFilter('');
+            setEditingPath(false); setPreview(null); setFilter('');
           }
           const navigate = (path, offset) => run('list', valid => list(valid, path, offset));
           useEffect(() => {
             void navigate(entry.defaultCwd || '.');
             return () => { ticket.current++; };
           }, [connectionId]);
+          useEffect(() => {
+            if (!sftpPreview) return;
+            const onKey = e => {
+              if (e.key === 'Escape' && !['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) {
+                setPreview(null);
+              }
+            };
+            window.addEventListener('keydown', onKey);
+            return () => window.removeEventListener('keydown', onKey);
+          }, [sftpPreview]);
+          useEffect(() => { setCopiedPreview(false); }, [sftpPreview?.path]);
 
           function downloadRemote(item) {
             return run('download', async valid => {
@@ -1847,9 +1936,16 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             return run('read', async valid => {
               const res = await call('readFile', { path });
               if (!valid()) return;
-              const lines = res.text.split(/\r?\n/).map((text, idx) => ({ number: idx + 1, text }));
-              setPreview({ ...res, item, lines });
+              setPreview({ ...res, item });
             });
+          }
+          async function copyPreviewText() {
+            if (!sftpPreview) return;
+            try {
+              await navigator.clipboard.writeText(sftpPreview.text || '');
+              setCopiedPreview(true);
+              setTimeout(() => setCopiedPreview(false), 1800);
+            } catch { setError(t('clipboardError')); }
           }
           function upload(files) {
             if (!files.length || busy || !dir.path) return;
@@ -1906,17 +2002,28 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
             return `${(n / (1024 * 1024)).toFixed(1)} MB`;
           }
-
+          function pathCrumbs(rawPath) {
+            if (!rawPath) return [];
+            const parts = rawPath.split('/').filter(Boolean);
+            const crumbs = [{ label: '/', path: '/' }];
+            let acc = '';
+            for (const part of parts) {
+              acc += '/' + part;
+              crumbs.push({ label: part, path: acc });
+            }
+            return crumbs;
+          }
 
           function row(item) {
             const isDir = item.kind === 'dir', link = item.kind === 'link';
+            const isActive = sftpPreview?.path === pathOf(item.name);
             const actions = [
               { id: 'copy', label: t('copyPath') },
               ...(!isDir ? [{ id: 'download', label: t('downloadFile') }] : []),
               { id: 'renameFile', label: t('renameItem') },
               { id: 'removeFile', label: t('deleteItem') },
             ];
-            return h('div', { className: 'sftp-row file-clickable', key: item.name,
+            return h('div', { className: 'sftp-row file-clickable' + (isActive ? ' is-active' : ''), key: item.name,
               onContextMenu: e => { e.preventDefault(); if (!busy) setMenu(item.name); } },
               fileGlyph(item, 16),
               h('button', { className: 'sftp-name', type: 'button', disabled: !!busy,
@@ -1941,59 +2048,97 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
               }));
           }
           const rows = dir.entries.filter(x => x.name.toLowerCase().includes(filter.toLowerCase()));
-          const button = (label, fn, disabled, icon) => h(Button, { size: 'sm', variant: 'ghost', onClick: fn,
+          const crumbs = pathCrumbs(dir.path);
+          const previewLines = sftpPreview?.text ? sftpPreview.text.replace(/\r?\n$/, '').split(/\r?\n/).length : 0;
+          const button = (label, fn, disabled, icon, cls = '') => h(Button, { size: 'sm', variant: 'ghost', onClick: fn,
             disabled: !!busy || disabled, title: label, 'aria-label': label,
-            ...(icon ? { icon: h(icon, { size: 14 }), className: 'icon-only' } : {}) }, icon ? null : label);
-          return h('div', { className: 'desk-card sftp-drop' + (over ? ' over' : ''),
-            onDragOver: e => { e.preventDefault(); if (!busy) setOver(true); },
-            onDragLeave: () => setOver(false),
-            onDrop: e => { e.preventDefault(); setOver(false); void upload(Array.from(e.dataTransfer.files)); } },
+            ...(icon ? { icon: h(icon, { size: 14 }), className: ('icon-only ' + cls).trim() } : { className: cls || undefined }) }, icon ? null : label);
+          const showChrome = !(compact && sftpPreview);
+          return h('div', {
+            className: 'desk-card sftp-drop' + (compact ? ' is-compact' : '') + (sftpPreview ? ' has-preview' : '') + (over ? ' over' : ''),
+            onDragOver: e => { e.preventDefault(); if (!busy && !sftpPreview) setOver(true); },
+            onDragLeave: e => { if (!e.currentTarget.contains(e.relatedTarget)) setOver(false); },
+            onDrop: e => { e.preventDefault(); setOver(false); if (!sftpPreview) void upload(Array.from(e.dataTransfer.files)); },
+          },
             dialog,
-            h('div', { className: 'card-head' },
+            h('input', { type: 'file', multiple: true, hidden: true, ref: fileInput,
+              onChange: e => { const files = Array.from(e.target.files); e.target.value = ''; void upload(files); } }),
+            over && h('div', { className: 'sftp-drop-overlay', role: 'status' },
+              h(IconUploadOutlineRegular, { size: 22 }),
+              h('span', null, t('dropUploadHint'))),
+            !compact && h('div', { className: 'card-head' },
               h('strong', { className: 'cut' }, t('filesTab')), h(Tag, { tone: 'neutral' }, String(dir.total || 0)), space,
-              h('input', { type: 'file', multiple: true, hidden: true, ref: fileInput,
-                onChange: e => { const files = Array.from(e.target.files); e.target.value = ''; void upload(files); } }),
-              button(t('newFolder'), () => modify('mkdir'), !dir.path, compact && IconPlusOutlineRegular),
-              button(t('uploadFile'), () => fileInput.current?.click(), !dir.path, compact && IconUploadOutlineRegular),
+              button(t('newFolder'), () => modify('mkdir'), !dir.path),
+              button(t('uploadFile'), () => fileInput.current?.click(), !dir.path),
               button(t('reload'), () => navigate(dir.path || entry.defaultCwd || '.', dir.offset), false, IconRefreshOutlineRegular)),
-            h('div', { className: 'card-body' },
+            showChrome && h('div', { className: 'card-body' },
               h('div', { className: 'sftp-bar' },
                 button(t('parentDir'), () => navigate(dir.parent), !dir.parent, IconChevronLeftOutlineRegular),
-                h(Input, { className: 'sftp-path', value: dir.input, 'aria-label': t('currentDir'), disabled: !!busy,
-                  onChange: e => setDir({ ...dir, input: e.target.value }),
-                  onKeyDown: e => { if (e.key === 'Enter') { e.preventDefault(); void navigate(dir.input || '.'); } } })),
-              h(Input, { type: 'search', value: filter, placeholder: t('searchFiles'), 'aria-label': t('searchFiles'),
-                onChange: e => setFilter(e.target.value), icon: h(IconSearchOutlineRegular, { size: 13 }) }),
+                editingPath
+                  ? h(Input, { className: 'sftp-path', value: dir.input, 'aria-label': t('currentDir'), disabled: !!busy, autoFocus: true,
+                    onChange: e => setDir({ ...dir, input: e.target.value }),
+                    onBlur: () => { setEditingPath(false); setDir(prev => ({ ...prev, input: prev.path })); },
+                    onKeyDown: e => {
+                      if (e.key === 'Enter') { e.preventDefault(); setEditingPath(false); void navigate(dir.input || '.'); }
+                      else if (e.key === 'Escape') { e.preventDefault(); setEditingPath(false); setDir(prev => ({ ...prev, input: prev.path })); }
+                    } })
+                  : h('div', { className: 'sftp-crumbs', title: dir.path, onDoubleClick: () => { if (!busy) setEditingPath(true); } },
+                    crumbs.length
+                      ? crumbs.map((c, idx) => h(Fragment, { key: c.path },
+                        idx > 1 && h('span', { className: 'sftp-crumb-sep', 'aria-hidden': true }, '/'),
+                        h('button', { type: 'button', className: 'sftp-crumb' + (idx === crumbs.length - 1 ? ' is-cur' : ''),
+                          disabled: !!busy, onClick: () => { if (c.path !== dir.path) void navigate(c.path); } }, c.label)))
+                      : h('span', { className: 'sftp-crumb' }, dir.path || '…')),
+                !editingPath && button(t('editPath'), () => setEditingPath(true), !dir.path, IconEditOutlineRegular),
+                compact && h(Fragment, null,
+                  button(t('newFolder'), () => modify('mkdir'), !dir.path, IconPlusOutlineRegular),
+                  button(t('uploadFile'), () => fileInput.current?.click(), !dir.path, IconUploadOutlineRegular),
+                  button(t('reload'), () => navigate(dir.path || entry.defaultCwd || '.', dir.offset), false, IconRefreshOutlineRegular))),
+              h('div', { className: 'sftp-filter-row' },
+                h(Input, { type: 'search', value: filter, placeholder: t('searchFiles'), 'aria-label': t('searchFiles'),
+                  onChange: e => setFilter(e.target.value), icon: h(IconSearchOutlineRegular, { size: 13 }) }),
+                compact && h(Tag, { tone: 'neutral' }, filter ? `${rows.length}/${dir.total || 0}` : String(dir.total || 0))),
               error ? h('div', { className: 'banner is-err', role: 'alert' }, error)
-                : h('small', { role: 'status' }, notice || (busy ? t('busy') : t('dropUploadHint')))),
-            h('div', { className: 'sftp-list' + (busy ? ' is-loading' : '') }, rows.length ? rows.map(row)
-              : !error && h('div', { className: 'empty-card' }, t(busy ? 'busy' : filter ? 'empty' : 'emptyDir'))),
-            (dir.offset > 0 || dir.truncated) && h('div', { className: 'card-foot' },
-              button(t('previousPage'), () => navigate(dir.path, Math.max(0, dir.offset - 500)), !dir.offset),
-              (dir.offset + 1) + '–' + (dir.offset + dir.entries.length),
-              button(t('nextPage'), () => navigate(dir.path, dir.offset + dir.entries.length), !dir.truncated)),
-            sftpPreview && h('div', { className: 'sftp-preview' },
-              h('div', { className: 'sftp-preview-head' },
-                fileGlyph(sftpPreview.item, 15),
-                h('span', { className: 'sftp-preview-path', title: sftpPreview.path }, sftpPreview.path),
-                sftpPreview.truncated && h(Tag, { tone: 'warn' }, t('previewTruncated')),
-                h(Button, {
-                  variant: 'ghost', size: 'sm', className: 'icon-only',
-                  title: t('downloadFile'), 'aria-label': t('downloadFile'),
-                  icon: h(IconDownloadOutlineRegular, { size: 13 }),
-                  disabled: !!busy, onClick: () => void downloadRemote(sftpPreview.item),
-                }),
-                h(Button, {
-                  variant: 'ghost', size: 'sm', className: 'icon-only',
-                  title: t('close'), 'aria-label': t('close'),
-                  icon: h(IconCloseOutlineRegular, { size: 13 }),
-                  onClick: () => setPreview(null),
-                })),
-              h('div', { className: 'sftp-preview-body' },
-                ReadBlock
-                  ? h(ReadBlock, { label: sftpPreview.name, lines: sftpPreview.lines, maxLines: 200 })
-                  : h('pre', { style: { margin: 0, fontSize: 12, fontFamily: 'var(--mono)', whiteSpace: 'pre-wrap' } },
-                      sftpPreview.lines.map(l => l.text).join('\n')))));
+                : (notice || (busy && busy !== 'list')) && h('small', { role: 'status' }, notice || t('busy'))),
+            h('div', { className: 'sftp-split' },
+              h('div', { className: 'sftp-list-pane' },
+                h('div', { className: 'sftp-list' + (busy ? ' is-loading' : '') }, rows.length ? rows.map(row)
+                  : !error && h('div', { className: 'empty-card' }, t(busy ? 'busy' : filter ? 'empty' : 'emptyDir'))),
+                (dir.offset > 0 || dir.truncated) && h('div', { className: 'card-foot' },
+                  button(t('previousPage'), () => navigate(dir.path, Math.max(0, dir.offset - 500)), !dir.offset),
+                  (dir.offset + 1) + '–' + (dir.offset + dir.entries.length),
+                  button(t('nextPage'), () => navigate(dir.path, dir.offset + dir.entries.length), !dir.truncated))),
+              sftpPreview && h('div', { className: 'sftp-viewer' },
+                h('div', { className: 'sftp-viewer-head' },
+                  button(t('backToFiles'), () => setPreview(null), false, IconChevronLeftOutlineRegular, 'sftp-viewer-back'),
+                  h('div', { className: 'sftp-viewer-title', title: sftpPreview.path },
+                    fileGlyph(sftpPreview.item, 15),
+                    h('span', { className: 'sftp-viewer-name' }, sftpPreview.name),
+                    h('span', { className: 'sftp-viewer-meta' }, [formatBytes(sftpPreview.size), previewLines ? `${previewLines} ${t('linesCount')}` : ''].filter(Boolean).join(' · ')),
+                    sftpPreview.truncated && h(Tag, { tone: 'warn' }, t('previewTruncated'))),
+                  h('div', { className: 'sftp-viewer-actions' },
+                    h(Button, {
+                      variant: 'ghost', size: 'sm', className: wrap ? 'is-on' : undefined,
+                      'aria-pressed': wrap, title: t(wrap ? 'noLineWrap' : 'lineWrap'),
+                      onClick: () => setWrap(v => !v),
+                    }, t('lineWrap')),
+                    h(Button, {
+                      variant: 'ghost', size: 'sm', className: 'icon-only',
+                      title: t(copiedPreview ? 'copied' : 'toolCopy'), 'aria-label': t(copiedPreview ? 'copied' : 'toolCopy'),
+                      icon: h(copiedPreview ? IconCheckOutlineRegular : IconCopyOutlineRegular, { size: 13 }),
+                      onClick: () => void copyPreviewText(),
+                    }),
+                    h(Button, {
+                      variant: 'ghost', size: 'sm', className: 'icon-only',
+                      title: t('downloadFile'), 'aria-label': t('downloadFile'),
+                      icon: h(IconDownloadOutlineRegular, { size: 13 }),
+                      disabled: !!busy, onClick: () => void downloadRemote(sftpPreview.item),
+                    }),
+                    button(t('close'), () => setPreview(null), false, IconCloseOutlineRegular, 'sftp-viewer-close'))),
+                error && compact && h('div', { className: 'banner is-err', role: 'alert', style: { margin: '8px 10px 0' } }, error),
+                h('div', { className: 'sftp-viewer-body' + (wrap ? ' is-wrap' : '') },
+                  h(PreviewBoundary, { key: sftpPreview.path, text: sftpPreview.text },
+                    h(FilePreview, { name: sftpPreview.name, text: sftpPreview.text, wrap, t }))))));
         }
 
         function Desk({ t }) {
@@ -3449,7 +3594,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
           const metricKey = `${sid}:${alias}:${status?.connectionId}`;
           const cached = alias ? metricsMap.get(metricKey) : null;
 
-          const [collapsed, setCollapsed] = useState(true);
+          const [collapsed, setCollapsed] = useState(false);
           const [busy, setBusy] = useState('');
           const [err, setErr] = useState('');
 
@@ -3646,6 +3791,84 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                   }, t('hostDetails')))));
         }
 
+        function SampleAge({ at, t }) {
+          const [, tick] = useState(0);
+          useEffect(() => {
+            const timer = setInterval(() => tick(n => n + 1), 5000);
+            return () => clearInterval(timer);
+          }, []);
+          const seconds = Math.floor((Date.now() - at) / 1000);
+          return h('small', { title: new Date(at).toLocaleString() },
+            seconds >= 90 ? t('staleData') : seconds < 5 ? t('justUpdated') : seconds + t('secondsAgo'));
+        }
+
+        function HostOverview({ status, hostInfo, cached, busy, refresh, copy, copied, sid, t }) {
+          const alias = status.host, d = cached?.data;
+          const [os, version, arch] = (d?.os || '').split(/\s+/);
+          const endpoint = status.endpoint || {};
+          const [expanded, setExpanded] = useState(true);
+          const tile = (key, label, value, cls = '') => h('div', { key, className: 'rp-tile ' + cls },
+            h('small', null, label), h('b', null, value ?? '—'));
+          function resource(key) {
+            const raw = d?.[key] || '';
+            const pct = Number(raw.match(/([\d.]+)%/)?.[1]);
+            const valid = Number.isFinite(pct);
+            const capacity = key !== 'cpu' && raw.replace(/\s*\([\d.]+%\)\s*$/, '');
+            return h('div', { key, className: 'rp-tile' },
+              h('small', null, t(key)), h('b', null, valid ? Math.round(pct) + '%' : '—'),
+              h('div', { className: 'gauge-bar' }, h('i', {
+                className: pct >= 85 ? 'high' : pct >= 65 ? 'mid' : '',
+                style: { width: (valid ? Math.min(pct, 100) : 0) + '%' },
+              })),
+              capacity && h('small', null, capacity));
+          }
+          function custom({ key, label, value }) {
+            const str = String(value ?? '—');
+            const state = str.trim().toLowerCase();
+            const tone = ['active','running','healthy'].includes(state) ? 'rp-good'
+              : ['failed','error','unhealthy'].includes(state) ? 'rp-bad'
+              : ['warning','degraded'].includes(state) ? 'rp-warn'
+              : ['inactive','stopped','—'].includes(state) ? 'rp-quiet' : '';
+            return tile(key, label, str, tone + (str.length > 28 || str.includes('\n') ? ' rp-wide' : ''));
+          }
+          return h('div', { className: 'rp-overview' },
+            h('section', { className: 'rp-section' },
+              h('div', { className: 'rp-heading' },
+                h('strong', null, t('runtimeStats')), space,
+                cached && h(SampleAge, { at: cached.at, t }),
+                h(Button, { variant: 'ghost', size: 'sm', className: 'icon-only', disabled: !!busy,
+                  title: t('swRefresh'), 'aria-label': t('swRefresh'), onClick: refresh,
+                  icon: busy ? h(StateDot, { state: 'ongoing', size: 14 }) : h(IconRefreshOutlineRegular, { size: 14 }) })),
+              h('div', { className: 'rp-grid rp-resources' }, ['cpu','memory','disk'].map(resource)),
+              h('div', { className: 'rp-grid rp-facts' },
+                tile('uptime', t('uptime'), d?.uptime),
+                tile('latency', t('commandTime'), d?.latency),
+                tile('channels', t('channels'), hostInfo.activeChannels ?? 0),
+                tile('load', t('loadShort'), d?.load?.split(/\s+/).join(' / ')),
+                tile('arch', t('architecture'), arch),
+                tile('kernel', t('kernelVersion'), version && os + ' ' + version))),
+            !!d?.extras?.length && h('section', { className: 'rp-section' },
+              h('div', { className: 'rp-heading' },
+                h('strong', null, t('extraStats')), h(Tag, { tone: 'neutral' }, String(d.extras.length)), space,
+                h(Button, { variant: 'ghost', size: 'sm', icon: h(IconRightUpOutlineRegular, { size: 13 }),
+                  onClick: () => openDesk(alias, 'metrics', sid) }, t('config'))),
+              h('div', { className: 'rp-grid rp-extras' }, d.extras.map(custom))),
+            h('details', { open: expanded, onToggle: e => setExpanded(e.currentTarget.open) },
+              h('summary', null, t('connectionInfo')),
+              h('div', { className: 'rp-grid rp-connection' },
+                tile('alias', t('Host'), alias),
+                tile('mode', t('connModeLabel'), t(status.isolated ? 'modeIsolatedLong' : 'modeSharedLong')),
+                tile('address', t('HostName'), endpoint.hostname),
+                tile('port', t('Port'), endpoint.port),
+                tile('user', t('User'), endpoint.username),
+                tile('cwd', t('currentDir'), status.defaultCwd || '~'),
+                status.configPath && tile('path', t('configPathLabel'), status.configPath, 'rp-wide'),
+                h('div', { className: 'rp-command rp-wide' },
+                  h('code', null, sshCommand(alias, status.configPath)),
+                  h(Button, { variant: 'ghost', size: 'sm', onClick: () => copy('command') },
+                    t(copied === 'command' ? 'copied' : 'copySshCmd'))))));
+        }
+
         function SshRightPane({ deskId, sessionId, t }) {
           const sid = deskId || sessionId;
           const [scope] = useState(uuid);
@@ -3661,6 +3884,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
           const [busy, setBusy] = useState('');
           const [err, setErr] = useState('');
           const [tab, setTab] = useState('files');
+          useEffect(() => { setErr(''); setCopied(false); }, [metricKey, tab]);
           const operation = useSyncExternalStore(switchOps.subscribe, switchOps.read).get(sid);
           const switching = status?.switching || operation?.busy;
           useEffect(() => () => { void rpc(null, 'dispose', {}, scope).catch(() => {}); }, [scope]);
@@ -3684,22 +3908,13 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
             return () => clearInterval(timer);
           }, [tab, live, switching, status?.configChanged, refreshMetrics]);
 
-          function copyCmd() {
-            if (!alias || !navigator.clipboard?.writeText) return;
-            void navigator.clipboard.writeText(sshCommand(alias, status.configPath)).then(() => {
-              setCopied(true);
+          async function copy(kind) {
+            try {
+              await navigator.clipboard.writeText(kind === 'address' ? endpointText(status) : sshCommand(alias, status.configPath));
+              setCopied(kind);
               setTimeout(() => setCopied(false), 1800);
-            }).catch(() => {});
+            } catch { setErr(t('clipboardError')); }
           }
-
-          const miniGauge = (key, raw) => {
-            const pct = Number(String(raw || '').match(/([0-9.]+)%/)?.[1]);
-            const valid = Number.isFinite(pct);
-            const lvl = !valid ? '' : pct >= 85 ? 'high' : pct >= 65 ? 'mid' : '';
-            return h('div', { key, className: 'rp-metric-box', title: raw || '' },
-              h('div', { className: 'rp-metric-top' }, h('span', null, t(key)), h('b', null, valid ? `${Math.round(pct)}%` : '—')),
-              h('div', { className: 'gauge-bar' }, h('i', { className: lvl, style: { width: (valid ? pct : 0) + '%' } })));
-          };
 
           if (!alias || !live || switching) {
             return h('div', { className: 'sshDesk sshRightPane' },
@@ -3708,21 +3923,26 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                 h(Button, { variant: 'outline', size: 'sm', onClick: () => openDesk(undefined, undefined, sid) }, t('openDesk'))));
           }
 
-          const d = cached?.data;
           const tabItems = [
             { value: 'files', label: t('filesTab') },
-            { value: 'metrics', label: t('metrics') },
-            { value: 'connection', label: t('connectionTab') },
+            { value: 'metrics', label: t('hostSummary') },
           ];
           return h('div', { className: 'sshDesk sshRightPane' },
             h('div', { className: 'rp-head' },
               h(StateDot, { state: status.configChanged ? 'warning' : 'done', size: 8 }),
               h('strong', { className: 'cut' }, alias),
-              h('span', { className: 'cut grow', title: endpointText(status) }, endpointText(status)),
+              h('button', { type: 'button', className: 'rp-address cut', title: endpointText(status),
+                onClick: () => copy('address') }, copied === 'address' ? t('copied') : endpointText(status)),
+              h(Tag, { tone: 'info' }, t(status.isolated ? 'modeIsolated' : 'modeShared')), space,
+              canOpenSshTerminal(sid) && !status.configChanged && h(Button, { variant: 'ghost', size: 'sm',
+                icon: h(IconTerminalOutlineRegular, { size: 14 }), onClick: () => {
+                  if (!openSshTerminal(sid, alias, status.configPath)) setErr(t('terminalUnavailable'));
+                } }, t('openTerminal')),
               h(Button, { variant: 'ghost', size: 'sm', className: 'icon-only',
                 title: t('hostDetails'), 'aria-label': t('hostDetails'),
-                icon: h(IconRightUpOutlineRegular, { size: 13 }), onClick: () => openDesk(alias, 'config', sid) })),
+                icon: h(IconSettingsOutlineRegular, { size: 15 }), onClick: () => openDesk(alias, 'config', sid) })),
             h('div', { className: 'rp-body' },
+              err && h('div', { className: 'banner is-err', role: 'alert' }, err),
               h(SegmentedTabs, { items: tabIds(scope, tabItems), value: tab, onChange: setTab, label: t('title'), size: 'sm' }),
               h('div', { className: 'rp-tab', ...tabPanel(scope, tab) }, status.configChanged
                 ? h('div', { className: 'banner is-err', role: 'alert' }, t('staleConfig'),
@@ -3733,26 +3953,7 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
                   } }, t('swReconnect')))
                 : tab === 'files'
                   ? h(FileBrowser, { key: status.connectionId, entry: { ...status, alias }, agentId: sid, scope, t, compact: true })
-                  : tab === 'metrics'
-                    ? h(Fragment, null,
-                      err && h('div', { className: 'banner is-err', role: 'alert' }, err),
-                      h('div', { className: 'rp-metrics' }, ['cpu','memory','disk'].map(key => miniGauge(key, d?.[key]))),
-                      h('div', { className: 'rail-extras' },
-                        [['uptime', d?.uptime], ['latency', d?.latency], ['loadShort', d?.load]].map(([key, val]) =>
-                          h('div', { className: 'rail-extra-row', key }, h('span', null, t(key)), h('b', null, val || '—'))),
-                        d?.extras?.map(ex => h('div', { className: 'rail-extra-row', key: ex.key }, h('span', null, ex.label), h('b', null, ex.value)))),
-                      h('div', { className: 'row' },
-                        cached && h('small', null, t(Date.now() - cached.at > 90000 ? 'staleData' : 'updated') + ' · ' + cached.time), space,
-                        h(Button, { size: 'sm', variant: 'ghost', disabled: !!busy, onClick: refreshMetrics }, t('swRefresh'))))
-                    : h(Fragment, null,
-                      h('div', { className: 'desk-card' }, h('div', { className: 'card-body' },
-                        h('strong', null, endpointText(status)),
-                        h('span', null, t('currentDir') + ' · ' + (status.defaultCwd || '~')),
-                        h('span', null, t(status.isolated ? 'modeIsolated' : 'modeShared') + ' · ' + t('channels') + ' ' + (hostInfo.activeChannels || 0)),
-                        h('code', null, sshCommand(alias, status.configPath)),
-                        h(Button, { variant: 'outline', size: 'sm', onClick: copyCmd }, t(copied ? 'copied' : 'copySshCmd')),
-                        canOpenSshTerminal(sid) && h(Button, { variant: 'outline', size: 'sm',
-                          onClick: () => openSshTerminal(sid, alias, status.configPath) }, t('openTerminal'))))))));
+                  : h(HostOverview, { key: metricKey, status, hostInfo, cached, busy, refresh: refreshMetrics, copy, copied, sid, t }))));
         }
 
         const tr = ctx.locale.bind(ns);

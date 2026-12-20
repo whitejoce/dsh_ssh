@@ -18,7 +18,7 @@ test('SSH sidebar selects the registered panel, composer switcher, and native to
   const plugin=mod.factory(name=>{
     required.add(name)
     assert.ok(['react','react-dom','@deepseek-ai/dsh-client-ui-primitives'].includes(name),`unexpected module ${name}`)
-    if (name === 'react') return { createElement: stub, Fragment: Symbol('Fragment') }
+    if (name === 'react') return { createElement: stub, Component: class {}, Fragment: Symbol('Fragment') }
     if (name === 'react-dom') return { createPortal: stub }
     return primitives
   })
@@ -120,4 +120,37 @@ test('status tool summary distinguishes a successful offline query from a live h
   }
   assert.equal(summary({connected:false,host:''}), 'disconnected')
   assert.equal(summary({host:'box', hosts:[{alias:'box',status:'connected'}]}), 'connected')
+})
+
+test('remote file preview uses headerless DSH CodeBlock with language detection and bounded fallback', () => {
+  const src = readFileSync(new URL('../src/client.js',import.meta.url),'utf8')
+  const start = src.indexOf('class PreviewBoundary extends Component')
+  const end = src.indexOf('function FileBrowser(', start)
+  assert.ok(start >= 0 && end > start)
+  const { FilePreview, PreviewBoundary } = vm.runInNewContext(
+    src.slice(start,end) + '\n({ FilePreview, PreviewBoundary })', {
+      Component:class {}, CodeBlock:'CodeBlock',
+      languageForPath: name => name.endsWith('.sh') ? 'bash' : undefined,
+      h:(type, props, child)=>({type, props, child}),
+    })
+  const preview = (text, name = 'run.sh', wrap = true) => FilePreview({text, name, wrap, t:key=>key})
+  const block = preview('echo hi\n')
+  assert.equal(block.type,'CodeBlock')
+  assert.equal(block.props.code,'echo hi\n')
+  assert.equal(block.props.lang,'bash')
+  assert.equal(block.props.showHeader,false)
+  assert.equal(block.props.lineNumbers,true)
+  assert.equal(block.props.wrap,true)
+  assert.equal(block.props.copyLabel,'toolCopy')
+  assert.equal(block.props.copiedLabel,'copied')
+  assert.equal(preview('').type,'small')
+  for (const text of ['x'.repeat(4097),'x\n'.repeat(1500)]) {
+    assert.equal(preview(text).type,'pre')
+    assert.equal(preview(text).child,text)
+  }
+  const boundary = new PreviewBoundary()
+  boundary.props = {text:'original',children:block}
+  assert.equal(boundary.render(),block)
+  boundary.state = PreviewBoundary.getDerivedStateFromError()
+  assert.equal(boundary.render().child,'original')
 })

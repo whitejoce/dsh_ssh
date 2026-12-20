@@ -4,8 +4,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 export const DEFAULT_CALL_OUTPUT_LIMIT = 8 * 1024; // 8 KiB
-export const DEFAULT_TURN_OUTPUT_LIMIT = 32 * 1024; // 32 KiB
+export const DEFAULT_TURN_OUTPUT_LIMIT = 128 * 1024; // 128 KiB
 const MIN_TRUNCATED_SLICE_BYTES = 512;
+const SMALL_OUTPUT_FLOOR_BYTES = 2 * 1024; // 2 KiB inline floor after turn budget is hit
 // Matches ANSI CSI, OSC, DCS, and 2-byte escape sequences.
 const ANSI_ESCAPE_RE = 
 // eslint-disable-next-line no-control-regex
@@ -179,7 +180,9 @@ export class OutputStore {
         const callLimit = Math.max(MIN_TRUNCATED_SLICE_BYTES, options.callLimitBytes ?? this.callLimitBytes);
         const remainingTurn = Math.max(0, this.turnLimitBytes - this.turnBytesUsed);
         const effectiveBudget = Math.min(callLimit, remainingTurn);
-        if (totalBytes <= effectiveBudget) {
+        if (totalBytes <= effectiveBudget ||
+            (this.turnLimitBytes >= SMALL_OUTPUT_FLOOR_BYTES * 2 &&
+                totalBytes <= Math.min(callLimit, SMALL_OUTPUT_FLOOR_BYTES))) {
             this.turnBytesUsed += totalBytes;
             return {
                 output: cleaned,
@@ -271,6 +274,7 @@ export class OutputStore {
         }
         const endIdx = startIdx + selected.length;
         const hasMore = endIdx < totalLines || hitByteCap;
+        const nextOffset = hasMore ? (endIdx > 0 ? endIdx + 1 : 1) : undefined;
         return {
             outputId: record.id,
             outputPath: record.path,
@@ -281,6 +285,7 @@ export class OutputStore {
             startLine: totalLines === 0 ? 0 : startIdx + 1,
             endLine: endIdx,
             hasMore,
+            ...(nextOffset !== undefined ? { nextOffset } : {}),
             truncated: hitByteCap,
             content: selected.join("\n"),
         };

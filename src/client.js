@@ -930,11 +930,11 @@ body[data-ds-dark-theme] .dss-pop-extras{background:var(--dsw-alias-bg-layer-2)}
         }
         let remoteDesktopFilesApi = null, remoteSessionApi = null, uiWorkspaceApi = null, sidebarRightApi = null, webTerminalsApi = null;
         if (typeof ctx.inject === 'function') {
-          ctx.inject(['remote', 'remote.desktopFiles'], sub => {
+          ctx.inject(['remote', 'remote:desktopFiles'], sub => {
             remoteDesktopFilesApi = sub.remote?.desktopFiles || null;
             sub.effect(() => () => { remoteDesktopFilesApi = null; });
           });
-          ctx.inject(['remote', 'remote.session'], sub => {
+          ctx.inject(['remote', 'remote:session'], sub => {
             remoteSessionApi = sub.remote?.session || null;
             sub.effect(() => () => { remoteSessionApi = null; });
           });

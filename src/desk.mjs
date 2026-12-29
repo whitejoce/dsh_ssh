@@ -145,10 +145,30 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
     if (file) return file
     try { return resolveConfigFile(readPolicy().sshConfigPath) } catch { return defaultConfigPath }
   }
-  const hasApproval = () => typeof approver()?.request === 'function'
-  const canAuthorize = agent => {
+  const approvalService = () => {
+    const service = approver()
+    return typeof service?.request === 'function' ? service : undefined
+  }
+  const hasApproval = () => !!approvalService()
+  const approvalPolicy = agent => {
+    const service = approvalService()
+    if (!service) return undefined
+    try {
+      return service.overrideOf?.(agent?.session) ?? service.config?.policy ?? 'ask'
+    } catch {
+      return undefined
+    }
+  }
+  const canPrompt = agent => hasApproval() && approvalPolicy(agent) !== 'never'
+  // Keep execution attempts wired to the approval service; `when` and prompt text
+  // use canAuthorize so a never policy does not advertise unusable remote writes.
+  const canAttempt = agent => {
     const mode = sandboxMode(agent)
     return mode === 'danger-full-access' || (!!mode && hasApproval())
+  }
+  const canAuthorize = agent => {
+    const mode = sandboxMode(agent)
+    return mode === 'danger-full-access' || (!!mode && canPrompt(agent))
   }
   const active = row => !row?.login && connected(row?.entry?.engine?.status())
   const selected = agent => active(sessions.get(agent?.id))
@@ -522,6 +542,7 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
     const alias = selected(scope)
     const mode = sandboxMode(scope)
     const canAct = canAuthorize(scope)
+    const approval = approvalPolicy(scope)
     const policy = readPolicy(file)
     const lines = []
     if (alias && sessions.get(scope.id).entry.revision !== currentRevision()) {
@@ -530,7 +551,7 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
       const hp = getHostPolicy(policy, alias)
       const gate = mode === 'danger-full-access'
         ? 'Use ssh_exec for remote work.'
-        : 'Remote commands and transfers require user approval via DSH in the current permission mode; ssh_status and ssh_output are read-only.'
+        : 'Remote commands and transfers require approval under the current DSH approval policy; if the policy is "never" or no approval channel is available, they are rejected without a prompt. ssh_status and ssh_output are read-only.'
       const meta = [
         hp.note ? `Note: ${hp.note}.` : '',
         hp.defaultCwd ? `Default remote directory: ${hp.defaultCwd}.` : '',
@@ -543,9 +564,12 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
         `Never fall back to local ssh or shell commands if the connection drops or a tool fails.`
       )
     } else if (alias && !canAct) {
+      const blocked = approval === 'never'
+        ? 'the session approval policy is "never", so approval-required remote actions are rejected without a prompt'
+        : 'no approval channel is available'
       lines.push(
-        `SSH host ${alias} is connected, but the current permission mode (${mode || 'restricted'}) does not permit remote execution without approval. ` +
-        `Read-only ssh_status is available. Do NOT fall back to local ssh or shell commands; ask the user to enable approval or switch permission mode if remote actions are needed.`
+        `SSH host ${alias} is connected, but the current permission mode (${mode || 'restricted'}) does not permit remote execution without approval: ${blocked}. ` +
+        `Read-only ssh_status and ssh_output are available. Do NOT retry remote actions or fall back to local ssh or shell commands; only the user can switch to a permission mode or approval policy that allows remote actions.`
       )
     } else if (!alias) {
       const row = sessions.get(scope?.id)
@@ -868,8 +892,8 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
     const mode = sandboxMode(agent)
     if (mode === 'danger-full-access') return
     if (!mode) throw Error('SSH requires an authorized connection and permission.')
-    const service = approver()
-    if (typeof service?.request !== 'function') throw Error('SSH requires Full access or user approval.')
+    const service = approvalService()
+    if (!service) throw Error('SSH requires Full access or an available approval channel.')
     const reason = name === 'ssh_connect' ? `Connect SSH host ${alias}`
       : name === 'ssh_exec' ? `Execute SSH command on ${alias}: ${String(args.command || '').slice(0, 120)}${formatStdinPreview(args.stdin, 160, true)}`
       : name === 'ssh_upload' ? `Upload ${args.localPath} to ${alias}:${args.remotePath}`
@@ -881,9 +905,15 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
       reason,
       signal,
     })
-    if (outcome !== 'allowed-once') {
-      throw Error(outcome === 'cancelled' ? 'SSH operation cancelled.' : 'SSH operation was not approved.')
+    if (outcome === 'allowed-once') return
+    if (outcome === 'cancelled') throw Error('SSH operation cancelled.')
+    if (outcome === 'unavailable') throw Error('SSH approval is unavailable; no prompt was shown.')
+    if (outcome === 'rejected') {
+      throw Error(approvalPolicy(agent) === 'never'
+        ? 'SSH action blocked: the session approval policy is "never", so approval-required remote actions are rejected without a prompt. ssh_status and ssh_output remain read-only.'
+        : 'SSH operation was not approved by the user.')
     }
+    throw Error('SSH operation was not approved.')
   }
 
   async function silentConnectForAgent(agent, alias, signal, callId) {
@@ -980,7 +1010,7 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
       name, description, parameters:{type:'object', properties, required, additionalProperties:false}, output, timeoutMs:615000, ...terminal,
       async execute(args, {agent, signal, callId}) {
         if (name === 'ssh_connect') {
-          if (!agent?.id || !canAuthorize(agent)) throw Error('SSH requires permission to connect.')
+          if (!agent?.id || !canAttempt(agent)) throw Error('SSH requires permission to connect.')
           if (typeof args?.host !== 'string' || !args.host) throw Error('Invalid SSH host')
           return silentConnectForAgent(agent, args.host, signal, callId)
         }
@@ -993,11 +1023,13 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
             if (args?.metrics) throw Error('No SSH host is currently connected.')
             const restore = sessionRestoreInfo(row, sessionIdOf(agent))
             const canAct = canAuthorize(agent)
+            const approval = approvalPolicy(agent)
             const diag = {
               connected: false,
               host: '',
               permissionMode: mode,
               canExecute: canAct,
+              approvalPolicy: approval ?? null,
               ...(restore ? { lastAlias: restore.lastAlias, dropped: restore.dropped, ...(restore.dropReason ? { dropReason: restore.dropReason } : {}), ...(restore.poolOnline ? { poolOnline: true } : {}) } : {}),
               autoConnectHosts: canAct ? autoHostsWithMeta().map(h => ({ alias: h.alias, note: h.note, defaultCwd: h.defaultCwd })) : [],
             }
@@ -1009,10 +1041,15 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
             : await action(agent, 'status', {alias}, signal)
           // Connection handles and configuration files belong to owner UI controls.
           const { connectionId, connectedConfigPath, configPath, ...snapshot } = state
-          return { text: JSON.stringify(snapshot), data: snapshot, status: 'ok' }
+          const data = args?.metrics ? snapshot : {
+            ...snapshot,
+            canExecute: canAuthorize(agent),
+            approvalPolicy: approvalPolicy(agent) ?? null,
+          }
+          return { text: JSON.stringify(data), data, status: 'ok' }
         }
         if (!row || !alias || !mode) throw Error('SSH requires an authorized connection and full access.')
-        if (!readOnlyTool && mode !== 'danger-full-access' && !hasApproval()) throw Error('SSH requires an authorized connection and full access.')
+        if (!readOnlyTool && !canAttempt(agent)) throw Error('SSH requires Full access or an available approval channel.')
         if (name !== 'ssh_output' && args?.host !== alias) throw Error('SSH target changed. Check current session target.')
         if (args.timeout !== undefined && (!Number.isInteger(args.timeout) || args.timeout < 1 || args.timeout > 600)) throw Error('Invalid SSH timeout')
         const engine = row.entry?.engine
@@ -1044,7 +1081,7 @@ export function installDesk(ctx, make = createEngine, file, vault = windowsVault
         }
         if (!selected(agent)) return false
         if (readOnlyTool) return true
-        return mode === 'danger-full-access' || hasApproval()
+        return canAuthorize(agent)
       },
     })
   }

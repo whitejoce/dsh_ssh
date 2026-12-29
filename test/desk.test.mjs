@@ -246,6 +246,8 @@ test('DSH sandboxPolicy + ctx.approval governs ssh_exec and autonomous ssh_conne
   assert.equal(approvalLog.at(-1).toolName,'ssh_exec')
   nextOutcome='rejected'
   await assert.rejects(tools.ssh_exec.execute({host:'auto-box',command:'rm -rf /'},{agent}),/not approved/)
+  nextOutcome='unavailable'
+  await assert.rejects(tools.ssh_exec.execute({host:'auto-box',command:'uptime'},{agent}),/approval is unavailable/)
 
   // Switching to danger-full-access skips approval prompt completely.
   agent.session.mode='danger-full-access'
@@ -254,6 +256,79 @@ test('DSH sandboxPolicy + ctx.approval governs ssh_exec and autonomous ssh_conne
   assert.equal(fullRes.text,'ran:ls')
   assert.equal(approvalLog.length,countBefore)
   assert.equal(created,1)
+})
+
+test('never approval policy hides write tools, fails closed, and keeps full access working',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'ssh-never-test-'))
+  const file=join(dir,'config')
+  writeFileSync(file,'Host auto-box\n')
+  const {ctx,tools}=fixture()
+  const approvalLog=[]
+  const service={
+    config:{policy:'never'},
+    overrideOf(session){return session?.approvalPolicy},
+    async request(req){
+      approvalLog.push(req)
+      return (this.overrideOf(req.agent.session) ?? this.config.policy) === 'never' ? 'rejected' : 'allowed-once'
+    },
+  }
+  ctx.get=name=>name==='approval'?service:undefined
+  let created=0,runs=0
+  function make(){
+    created++
+    let host=''
+    const status=()=>({host,hosts:host?[{alias:host,status:'connected'}]:[]})
+    return {status,connect(alias){host=alias;return status()},disconnect(){host='';return status()},
+      resetTurnBudget(){},dispose(){host=''},metrics:async()=>({os:'Linux'}),
+      run:async(_,args)=>{runs++;return {status:'ok',text:`ran:${args.command}`}}}
+  }
+  const act=installDesk(ctx,make,file)
+  t.after(async()=>{await ctx.close();rmSync(dir,{recursive:true,force:true})})
+  await act.manage(randomUUID(),'policy',{alias:'auto-box',autoConnect:true})
+  const agent={id:'never-agent',session:{mode:'workspace-write'}}
+
+  // Default policy is never (no session override): writes are not advertised.
+  assert.equal(tools.ssh_connect.when({agent}),false)
+  assert.equal(ctx.prompt.text({scope:agent}),'')
+  await assert.rejects(tools.ssh_connect.execute({host:'auto-box'},{agent}),/approval policy is "never"/)
+  assert.equal(approvalLog.length,1)
+  assert.equal(created,0)
+
+  // A user-selected connection still allows only read-only SSH tools.
+  await act(agent,'connect',{alias:'auto-box'})
+  assert.equal(created,1)
+  assert.equal(tools.ssh_exec.when({agent}),false)
+  assert.equal(tools.ssh_upload.when({agent}),false)
+  assert.equal(tools.ssh_download.when({agent}),false)
+  assert.equal(tools.ssh_status.when({agent}),true)
+  assert.equal(tools.ssh_output.when({agent}),true)
+  const prompt=ctx.prompt.text({scope:agent})
+  assert.match(prompt,/approval policy is "never"/)
+  assert.match(prompt,/Read-only ssh_status and ssh_output/)
+  assert.doesNotMatch(prompt,/ask the user to enable approval/)
+  const diag=JSON.parse((await tools.ssh_status.execute({host:'auto-box'},{agent})).text)
+  assert.equal(diag.canExecute,false)
+  assert.equal(diag.approvalPolicy,'never')
+  await assert.rejects(tools.ssh_exec.execute({host:'auto-box',command:'uname -a'},{agent}),/approval policy is "never"/)
+  assert.equal(approvalLog.length,2)
+  assert.equal(runs,0)
+
+  // A session override can opt into approval, overriding the never default.
+  agent.session.approvalPolicy='ask'
+  assert.equal(tools.ssh_exec.when({agent}),true)
+  const askRes=await tools.ssh_exec.execute({host:'auto-box',command:'uname -a'},{agent})
+  assert.equal(askRes.text,'ran:uname -a')
+  assert.equal(approvalLog.length,3)
+  assert.equal(runs,1)
+
+  // Full access still bypasses approval under never.
+  agent.session.approvalPolicy='never'
+  agent.session.mode='danger-full-access'
+  assert.equal(tools.ssh_exec.when({agent}),true)
+  const fullRes=await tools.ssh_exec.execute({host:'auto-box',command:'ls'},{agent})
+  assert.equal(fullRes.text,'ran:ls')
+  assert.equal(approvalLog.length,3)
+  assert.equal(runs,2)
 })
 
 test('isolated vs shared connection modes, host note/defaultCwd, and per-session output isolation',async t=>{
